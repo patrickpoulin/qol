@@ -2,7 +2,7 @@
 ## Title: QoL
 ## Notes: Quality-of-life features. Type /qol for help.
 ## Author: Patrick
-## Version: 0.27.0
+## Version: 0.28.0
 ## SavedVariables: QoLDB
 ## SavedVariablesPerCharacter: QoLCharDB
 
@@ -40,3 +40,5 @@ Modules/Mail/Dialogs.lua
 Modules/Mail/Panel.lua
 
 Modules/Trinkets/Trinkets.lua
+
+Modules/Cooking/Cooking.lua

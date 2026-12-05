@@ -57,7 +57,7 @@ Shows your threat on the enemy you have targeted, as a small number just above t
 
 ### Misc tab
 
-A built-in tab in the QoL window with on/off switches and settings, in sections: **Threat** (target frame and nameplate %), **Pet health** (the warning, its parts and both levels; the parts dim when the warning is off), **Flights** (flight times and the countdown bar), **Window** (how see-through the background is; the text and border stay solid), **Action bar** (hide the gryphons on either end of the main action bar) and **Trinkets** (the trinket window and its lock).
+A built-in tab in the QoL window with on/off switches and settings, in sections: **Threat** (target frame and nameplate %), **Pet health** (the warning, its parts and both levels; the parts dim when the warning is off), **Flights** (flight times and the countdown bar), **Window** (how see-through the background is; the text and border stay solid), **Action bar** (hide the gryphons on either end of the main action bar), **Cooking** (the some-materials helper) and **Trinkets** (the trinket window and its lock).
 
 - A small face and your % to pull aggro: `100%` means you pull (or already have it). The face and number follow the game's threat colours: grey, yellow when you are close to pulling, orange, then red when the mob is on you. The face smiles while your threat is low, goes to a flat mouth when you are close (yellow and orange), and opens its mouth once the mob is on you.
 - It reads the game's own threat API (`UnitDetailedThreatSituation`). If the client doesn't have it, QoL uses LibThreatClassic2 when another addon (such as Details! or ThreatClassic2) ships it. With neither, nothing is shown.
@@ -142,6 +142,24 @@ A **Zone Levels** button in the top-right corner of the world map opens a list o
 - Click a zone to show it on the map. Hover for details.
 - Zones new in WoW Forever have a blue `*`. Shen'dralas and Mount Hyjal levels aren't confirmed yet.
 - `/qol zones` opens the map with the list showing.
+
+### Cooking (`/qol cooking`)
+
+Shows which Cooking recipes you have some of the materials for, beyond the ones you can already make.
+
+- In the Cooking window, a recipe you can't make yet gets an amber tag like `2/3` when you have some of 2 of its 3 materials. Vendor goods (spices, water, milk, flour and the like) aren't counted, since you can always buy them.
+- A blue `buy` tag means you have every other material and only need vendor goods.
+- A **Some materials** panel beside the window lists just those recipes, `buy` first, then the closest to complete. Click one to select it in the window. Close the panel with its `x`; the **Some materials** button brings it back.
+- Hover a tagged recipe (in the list or the panel) to see each material with how many you have and need. Vendor goods are marked `(vendor)`.
+- Which items are vendor goods: a built-in list of the usual cooking ones, plus anything sold without a stock limit by any vendor you open. If it guesses wrong, `/qol cooking vendor` flips an item.
+- Only your bags are counted, the same as the game's own count.
+
+| Command | What it does |
+| --- | --- |
+| `/qol cooking` / `on` / `off` | Turn the helper on or off |
+| `/qol cooking vendor <item>` | Count an item as vendor goods, or stop counting it. Shift-click the item to link it, or give its item ID |
+| `/qol cooking vendors` | List the items you marked by hand, and how many were learned from vendors |
+| `/qol cooking debug` | Print which trade skill API the client has and what QoL sees in the open window |
 
 ### Mail address book (`/qol mail`)
 
