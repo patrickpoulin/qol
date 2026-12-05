@@ -10,8 +10,8 @@
 --   amber "2/3"  you have 2 of the 3 non-vendor materials (at least one of each)
 --   blue "buy"   you have every non-vendor material; only vendor goods are missing
 --
--- The tags go on the recipe list itself, and a panel beside the window lists
--- just those recipes; click one to select it in the window.
+-- The tags go at the right end of the recipe's row in the Cooking window's own
+-- list. Hover a tagged recipe to see each material with how many you have.
 --
 -- Which items count as vendor goods: a built-in list, plus everything sold by
 -- any vendor you open (limited-stock items excluded). "/qol cooking vendor
@@ -24,20 +24,10 @@ local _, ns = ...
 local QoL = ns.QoL
 
 local COOKING_SPELL = 2550 -- Cooking (any rank); gives the profession's name in this client's language
-local PANEL_WIDTH, PANEL_HEIGHT = 240, 330
-local ROW_HEIGHT = 16
-local SCROLLBAR_SPACE = 26
 local REFRESH_DELAY = 0.2 -- seconds; bag changes come in bursts
 
 local PARTIAL_COLOR = { 1, 0.6, 0.1 }
 local BUY_COLOR = { 0.4, 0.75, 1 }
-
-local BACKDROP = {
-    bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
-    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-    tile = true, tileSize = 16, edgeSize = 12,
-    insets = { left = 3, right = 3, top = 3, bottom = 3 },
-}
 
 -- Vendor goods used in Cooking, known before you've visited any vendor.
 local VENDOR_GOODS = {
@@ -60,9 +50,6 @@ local C = QoL:RegisterModule("cooking", {
         vendorItems = {}, -- [itemID] = true, learned from vendors you open
         overrides = {},   -- [itemID] = true (always vendor goods) or false (never)
     },
-    charDefaults = {
-        panel = true, -- show the panel beside the Cooking window
-    },
     slashHelp = {
         "/qol cooking - turn the Cooking materials helper on or off",
         "/qol cooking vendor <item link or id> - count an item as vendor goods, or stop counting it",
@@ -72,7 +59,7 @@ local C = QoL:RegisterModule("cooking", {
 })
 ns.Cooking = C
 
-C.results = {} -- sorted list of { recipe, status, some, total }
+C.results = {} -- list of { recipe, status, some, total }
 C.byKey = {}   -- [recipe key] = result
 
 local function refreshHelpers()
@@ -160,22 +147,6 @@ function Classic.Recipes()
     return list
 end
 
--- Select the recipe and scroll the list so it's on screen.
-function Classic.Select(index)
-    if _G.TradeSkillFrame_SetSelection then _G.TradeSkillFrame_SetSelection(index) end
-    local scroll, bar = _G.TradeSkillListScrollFrame, _G.TradeSkillListScrollFrameScrollBar
-    local shown = _G.TRADE_SKILLS_DISPLAYED or 8
-    if scroll and bar and _G.FauxScrollFrame_GetOffset then
-        local offset = _G.FauxScrollFrame_GetOffset(scroll)
-        if index <= offset or index > offset + shown then
-            local maxOffset = math.max(0, (_G.GetNumTradeSkills() or 0) - shown)
-            local target = math.min(math.max(0, index - 1), maxOffset)
-            bar:SetValue(target * (_G.TRADE_SKILL_HEIGHT or 16))
-        end
-    end
-    if _G.TradeSkillFrame_Update then _G.TradeSkillFrame_Update() end
-end
-
 local Modern = { label = "modern (C_TradeSkillUI)" }
 
 function Modern.Usable()
@@ -227,15 +198,6 @@ function Modern.Recipes()
     return list
 end
 
-function Modern.Select(id)
-    local T = _G.C_TradeSkillUI
-    local page = _G.ProfessionsFrame and _G.ProfessionsFrame.CraftingPage
-    local list = page and page.RecipeList
-    local info = T.GetRecipeInfo(id)
-    if list and list.SelectRecipe and info and pcall(list.SelectRecipe, list, info, true) then return end
-    if T.OpenRecipe then pcall(T.OpenRecipe, id) end
-end
-
 local function pickBackend()
     if Classic.Usable() then return Classic end
     if Modern.Usable() then return Modern end
@@ -267,21 +229,14 @@ function C:Scan()
     wipe(self.results)
     wipe(self.byKey)
     if not self.active then return end
-    for order, recipe in ipairs(self.backend.Recipes()) do
+    for _, recipe in ipairs(self.backend.Recipes()) do
         local status, some, total = self:Classify(recipe)
         if status then
-            local res = { recipe = recipe, status = status, some = some, total = total, order = order }
+            local res = { recipe = recipe, status = status, some = some, total = total }
             table.insert(self.results, res)
             self.byKey[recipe.key] = res
         end
     end
-    -- "buy" first, then the closest to complete, then the window's own order.
-    table.sort(self.results, function(a, b)
-        if a.status ~= b.status then return a.status == "buy" end
-        local fa, fb = a.some / a.total, b.some / b.total
-        if fa ~= fb then return fa > fb end
-        return a.order < b.order
-    end)
 end
 
 local function tagFor(res)
@@ -318,171 +273,99 @@ function C:ShowTooltip(owner, res)
 end
 
 ----------------------------------------------------------------------
--- Tags on the classic recipe list
+-- Tags on the recipe list
 ----------------------------------------------------------------------
 
-local function rowOnEnter(button)
-    local res = C.active and C.byKey[button:GetID()]
-    if res then
-        C:ShowTooltip(button, res)
-        button.qolTooltip = true
+local function rowOnEnter(row)
+    if C.active and row.qolRes then
+        C:ShowTooltip(row, row.qolRes)
+        row.qolTooltip = true
     end
 end
 
-local function rowOnLeave(button)
-    if button.qolTooltip then
-        button.qolTooltip = nil
+local function rowOnLeave(row)
+    if row.qolTooltip then
+        row.qolTooltip = nil
         GameTooltip:Hide()
     end
 end
 
-function C:UpdateRowTags()
-    local shown = _G.TRADE_SKILLS_DISPLAYED or 8
-    for i = 1, shown do
+-- Show res's tag on a row of the window's list, or hide it when res is nil.
+local function setTag(row, res)
+    if not row.qolTag then
+        if not res then return end
+        local tag = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        tag:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+        row.qolTag = tag
+        row:HookScript("OnEnter", rowOnEnter)
+        row:HookScript("OnLeave", rowOnLeave)
+    end
+    row.qolRes = res or nil
+    if res then
+        local text, color = tagFor(res)
+        row.qolTag:SetText(text)
+        row.qolTag:SetTextColor(color[1], color[2], color[3])
+        row.qolTag:Show()
+    else
+        row.qolTag:Hide()
+    end
+end
+
+-- Classic list: a fixed set of buttons, TradeSkillSkill1..N, each with the
+-- recipe's index as its ID.
+function Classic.UpdateTags()
+    for i = 1, _G.TRADE_SKILLS_DISPLAYED or 8 do
         local button = _G["TradeSkillSkill" .. i]
         if not button then break end
-        if not button.qolTag then
-            local tag = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-            tag:SetPoint("RIGHT", button, "RIGHT", -4, 0)
-            button.qolTag = tag
-            button:HookScript("OnEnter", rowOnEnter)
-            button:HookScript("OnLeave", rowOnLeave)
-        end
-        local res = self.active and button:IsShown() and self.byKey[button:GetID()]
-        if res then
-            local text, color = tagFor(res)
-            button.qolTag:SetText(text)
-            button.qolTag:SetTextColor(color[1], color[2], color[3])
-            button.qolTag:Show()
-        else
-            button.qolTag:Hide()
-        end
+        setTag(button, C.active and button:IsShown() and C.byKey[button:GetID()] or nil)
     end
 end
 
-----------------------------------------------------------------------
--- Panel beside the window
-----------------------------------------------------------------------
+-- Modern list: a ScrollBox whose rows carry the recipe info as element data.
+local function modernRecipeID(row)
+    local node = row.GetElementData and row:GetElementData()
+    local data = node and node.GetData and node:GetData()
+    local info = type(data) == "table" and data.recipeInfo
+    return info and info.recipeID
+end
 
-function C:BuildPanel(host)
-    if self.panel then
-        if self.panel:GetParent() ~= host then
-            self.panel:SetParent(host)
-            self.reopen:SetParent(host)
-            self:AnchorPanel(host)
-        end
-        return
+function Modern.UpdateTags()
+    local page = _G.ProfessionsFrame and _G.ProfessionsFrame.CraftingPage
+    local box = page and page.RecipeList and page.RecipeList.ScrollBox
+    if not (box and box.ForEachFrame) then return end
+    if not C.boxHooked and box.Update then
+        -- Runs whenever the list redraws: scrolling, filtering, collapsing.
+        hooksecurefunc(box, "Update", QoL:Guard("Cooking list", function() Modern.UpdateTags() end))
+        C.boxHooked = true
     end
-
-    local f = CreateFrame("Frame", "QoLCookingPanel", host, "BackdropTemplate")
-    f:SetSize(PANEL_WIDTH, PANEL_HEIGHT)
-    f:SetBackdrop(BACKDROP)
-    f:SetBackdropColor(0, 0, 0, 0.85)
-    f:SetBackdropBorderColor(0.6, 0.6, 0.6, 1)
-    f:EnableMouse(true)
-
-    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    title:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -10)
-    title:SetText("Some materials")
-
-    local hint = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    hint:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -3)
-    hint:SetText("Vendor goods aren't counted.")
-
-    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-    close:SetPoint("TOPRIGHT", f, "TOPRIGHT", 2, 2)
-    close:SetScript("OnClick", function() C:SetPanelShown(false) end)
-
-    local scroll = QoL.CreateScrollFrame(f)
-    scroll:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -42)
-    scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -SCROLLBAR_SPACE, 8)
-    local child = CreateFrame("Frame", nil, scroll)
-    child:SetSize(PANEL_WIDTH - SCROLLBAR_SPACE - 6, 1)
-    scroll:SetScrollChild(child)
-
-    local empty = f:CreateFontString(nil, "OVERLAY", "GameFontDisable")
-    empty:SetPoint("TOPLEFT", scroll, "TOPLEFT", 4, -4)
-    empty:SetPoint("RIGHT", f, "RIGHT", -10, 0)
-    empty:SetJustifyH("LEFT")
-    empty:SetText("No recipes where you have some of the materials.")
-
-    -- Shown in place of the panel after it's closed.
-    local reopen = CreateFrame("Button", nil, host, "UIPanelButtonTemplate")
-    reopen:SetSize(110, 22)
-    reopen:SetText("Some materials")
-    reopen:SetScript("OnClick", function() C:SetPanelShown(true) end)
-
-    f.scroll, f.child, f.empty, f.rows = scroll, child, empty, {}
-    self.panel, self.reopen = f, reopen
-    self:AnchorPanel(host)
-    QoL:GuardScripts("Cooking panel", close, "OnClick")
-end
-
-function C:AnchorPanel(host)
-    -- The classic window's art has a wide see-through border on the right.
-    local x, y = 2, 0
-    if host == _G.TradeSkillFrame and self.backend == Classic then x, y = -32, -12 end
-    self.panel:ClearAllPoints()
-    self.panel:SetPoint("TOPLEFT", host, "TOPRIGHT", x, y)
-    self.reopen:ClearAllPoints()
-    self.reopen:SetPoint("TOPLEFT", host, "TOPRIGHT", x, y)
-end
-
-local function createRow(parent)
-    local row = CreateFrame("Button", nil, parent)
-    row:SetHeight(ROW_HEIGHT)
-    row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
-    local tag = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    tag:SetPoint("RIGHT", row, "RIGHT", -2, 0)
-    local name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    name:SetPoint("LEFT", row, "LEFT", 4, 0)
-    name:SetPoint("RIGHT", tag, "LEFT", -4, 0)
-    name:SetJustifyH("LEFT")
-    name:SetWordWrap(false)
-    row.tag, row.name = tag, name
-    row:SetScript("OnEnter", function(r) if r.res then C:ShowTooltip(r, r.res) end end)
-    row:SetScript("OnLeave", GameTooltip_Hide)
-    row:SetScript("OnClick", function(r)
-        if r.res and C.backend and C.active then C.backend.Select(r.res.recipe.key) end
+    box:ForEachFrame(function(row)
+        local id = C.active and modernRecipeID(row)
+        setTag(row, id and C.byKey[id] or nil)
     end)
-    return row
 end
 
-function C:UpdatePanel()
-    local f = self.panel
-    if not f then return end
-    local show = self.active and self.charDB.panel
-    f:SetShown(show and true or false)
-    self.reopen:SetShown((self.active and not self.charDB.panel) and true or false)
-    if not show then return end
-
-    local width = f.child:GetWidth()
-    for i, res in ipairs(self.results) do
-        local row = f.rows[i]
-        if not row then
-            row = createRow(f.child)
-            row:SetPoint("TOPLEFT", f.child, "TOPLEFT", 0, -(i - 1) * ROW_HEIGHT)
-            f.rows[i] = row
+-- How many rows of the window's list QoL can see, for /qol cooking debug.
+function C:CountRows()
+    local rows, tagged = 0, 0
+    local function count(row)
+        rows = rows + 1
+        if row.qolRes then tagged = tagged + 1 end
+    end
+    if self.backend == Classic then
+        for i = 1, _G.TRADE_SKILLS_DISPLAYED or 8 do
+            local button = _G["TradeSkillSkill" .. i]
+            if button then count(button) end
         end
-        row:SetWidth(width)
-        row.res = res
-        local text, color = tagFor(res)
-        row.name:SetText(res.recipe.name)
-        row.tag:SetText(text)
-        row.tag:SetTextColor(color[1], color[2], color[3])
-        row:Show()
+    elseif self.backend == Modern then
+        local page = _G.ProfessionsFrame and _G.ProfessionsFrame.CraftingPage
+        local box = page and page.RecipeList and page.RecipeList.ScrollBox
+        if box and box.ForEachFrame then box:ForEachFrame(count) end
     end
-    for i = #self.results + 1, #f.rows do
-        f.rows[i].res = nil
-        f.rows[i]:Hide()
-    end
-    f.child:SetHeight(math.max(1, #self.results * ROW_HEIGHT))
-    f.empty:SetShown(#self.results == 0)
+    return rows, tagged
 end
 
-function C:SetPanelShown(on)
-    self.charDB.panel = on and true or false
-    self:UpdatePanel()
+function C:UpdateRowTags()
+    if self.backend and self.backend.UpdateTags then self.backend.UpdateTags() end
 end
 
 ----------------------------------------------------------------------
@@ -495,15 +378,13 @@ function C:Refresh()
     local profession = self.backend and self.backend.Profession()
     self.active = (self.db.enabled and host and host:IsShown() and profession == cookingName()) and true or false
     self:Scan()
-    if self.active then self:BuildPanel(host) end -- builds it once, re-parents if the window changed
     if self.backend == Classic then
         if not self.hooked and _G.TradeSkillFrame_Update then
             hooksecurefunc("TradeSkillFrame_Update", QoL:Guard("Cooking list", function() C:OnListUpdate() end))
             self.hooked = true
         end
-        self:UpdateRowTags()
     end
-    self:UpdatePanel()
+    self:UpdateRowTags()
 end
 
 -- The classic list redraws on every scroll, selection and collapse, and row
@@ -513,7 +394,6 @@ function C:OnListUpdate()
     self.refreshing = true
     self:Scan()
     self:UpdateRowTags()
-    self:UpdatePanel()
     self.refreshing = false
 end
 
@@ -532,6 +412,10 @@ function C:SetEnabled(on)
     refreshHelpers()
 end
 
+function C:OnLoad()
+    self.charDB.panel = nil -- the side panel was removed in 0.28.1
+end
+
 function C:OnEnable()
     local f = CreateFrame("Frame")
     for _, event in ipairs({
@@ -546,7 +430,7 @@ function C:OnEnable()
         elseif event == "TRADE_SKILL_CLOSE" then
             C.active = false
             C:Scan()
-            C:UpdatePanel()
+            C:UpdateRowTags()
         else
             C:QueueRefresh()
         end
@@ -607,6 +491,7 @@ function C:OnSlash(args)
             if res.status == "buy" then buy = buy + 1 else partial = partial + 1 end
         end
         QoL:Print(("active: %s, some materials: %d, vendor goods only: %d"):format(tostring(self.active), partial, buy))
+        QoL:Print(("list rows seen: %d, tagged on screen: %d"):format(self:CountRows()))
     else
         QoL:Print("unknown command. Type /qol for help.")
     end
