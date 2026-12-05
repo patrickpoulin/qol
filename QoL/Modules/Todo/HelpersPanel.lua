@@ -138,6 +138,17 @@ local HELPERS = {
         set = function(on) ns.ActionBar:SetHideGryphons(on) end,
     },
 
+    { kind = "header", label = "Cooking" },
+    {
+        label = "Show Cooking recipes you have some materials for",
+        tooltip = "In the Cooking window, recipes you can't make yet but have some of the materials for "
+            .. "get an amber tag like 2/3, and ones that only need vendor goods say buy. Spices, water, "
+            .. "milk and other vendor goods aren't counted. A panel beside the window lists them; "
+            .. "click one to select it.",
+        get = function() return ns.Cooking.db.enabled end,
+        set = function(on) ns.Cooking:SetEnabled(on) end,
+    },
+
     { kind = "header", label = "Trinkets" },
     {
         label = "Show a trinket window to use and swap trinkets",
