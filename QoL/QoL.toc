@@ -2,7 +2,7 @@
 ## Title: QoL
 ## Notes: Quality-of-life features. Type /qol for help.
 ## Author: Patrick
-## Version: 0.28.0
+## Version: 0.28.1
 ## SavedVariables: QoLDB
 ## SavedVariablesPerCharacter: QoLCharDB
 

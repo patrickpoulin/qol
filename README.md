@@ -147,10 +147,9 @@ A **Zone Levels** button in the top-right corner of the world map opens a list o
 
 Shows which Cooking recipes you have some of the materials for, beyond the ones you can already make.
 
-- In the Cooking window, a recipe you can't make yet gets an amber tag like `2/3` when you have some of 2 of its 3 materials. Vendor goods (spices, water, milk, flour and the like) aren't counted, since you can always buy them.
+- In the Cooking window's recipe list, at the right end of its row, a recipe you can't make yet gets an amber tag like `2/3` when you have some of 2 of its 3 materials. Vendor goods (spices, water, milk, flour and the like) aren't counted, since you can always buy them.
 - A blue `buy` tag means you have every other material and only need vendor goods.
-- A **Some materials** panel beside the window lists just those recipes, `buy` first, then the closest to complete. Click one to select it in the window. Close the panel with its `x`; the **Some materials** button brings it back.
-- Hover a tagged recipe (in the list or the panel) to see each material with how many you have and need. Vendor goods are marked `(vendor)`.
+- Hover a tagged recipe to see each material with how many you have and need. Vendor goods are marked `(vendor)`.
 - Which items are vendor goods: a built-in list of the usual cooking ones, plus anything sold without a stock limit by any vendor you open. If it guesses wrong, `/qol cooking vendor` flips an item.
 - Only your bags are counted, the same as the game's own count.
 
