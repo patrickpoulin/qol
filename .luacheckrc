@@ -24,9 +24,9 @@ read_globals = {
     "GetCVar", "SetCVar", "UnitChannelInfo", "ClearOverrideBindings",
     "SetOverrideBinding", "SetOverrideBindingClick",
     "IsAltKeyDown", "IsControlKeyDown", "IsShiftKeyDown",
-    -- Units and threat
-    "UnitExists", "UnitIsDeadOrGhost", "UnitCanAttack", "UnitName", "UnitAffectingCombat",
-    "strjoin", "tostringall",
+    -- Units
+    "UnitExists", "UnitName", "UnitAffectingCombat",
+    "tostringall",
     -- Global strings
     "ACCEPT", "CANCEL", "YES", "NO",
     -- Mail module

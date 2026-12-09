@@ -2,7 +2,7 @@
 ## Title: QoL
 ## Notes: Quality-of-life features. Type /qol for help.
 ## Author: Patrick
-## Version: 0.28.1
+## Version: 0.29.0
 ## SavedVariables: QoLDB
 ## SavedVariablesPerCharacter: QoLCharDB
 
@@ -23,8 +23,6 @@ Modules/Todo/TaskList.lua
 
 Modules/Fishing/Fishing.lua
 Modules/Fishing/OneKey.lua
-
-Modules/Threat/Threat.lua
 
 Modules/PetHealth/PetHealth.lua
 

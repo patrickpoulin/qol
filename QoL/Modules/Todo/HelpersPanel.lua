@@ -1,4 +1,4 @@
--- The built-in Misc tab (id ref:helpers): on/off switches for small helpers such as threat %.
+-- The built-in Misc tab (id ref:helpers): on/off switches for small helpers such as the pet health warning.
 local _, ns = ...
 local QoL = ns.QoL
 local T = ns.Todo
@@ -32,22 +32,6 @@ table.insert(T.referenceTabs, {
 local function petOn() return ns.PetHealth.db.enabled end
 
 local HELPERS = {
-    { kind = "header", label = "Threat" },
-    {
-        label = "Show threat % on the target frame",
-        tooltip = "Shows how close you are to pulling aggro from the enemy you have targeted. "
-            .. "100% means you pull. Type /qol threat unlock to move it.",
-        get = function() return ns.Threat.db.enabled end,
-        set = function(on) ns.Threat:SetEnabled(on) end,
-    },
-    {
-        label = "Show threat % above the target's nameplate",
-        tooltip = "Shows the same threat % just above your target's nameplate. "
-            .. "Nameplates have to be turned on (V by default) for it to show.",
-        get = function() return ns.Threat.db.nameplate end,
-        set = function(on) ns.Threat:SetPlateEnabled(on) end,
-    },
-
     { kind = "header", label = "Pet health" },
     {
         label = "Warn when your pet's health is low",
