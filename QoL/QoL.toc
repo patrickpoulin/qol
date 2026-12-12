@@ -2,7 +2,7 @@
 ## Title: QoL
 ## Notes: Quality-of-life features. Type /qol for help.
 ## Author: Patrick
-## Version: 0.29.1
+## Version: 0.30.0
 ## SavedVariables: QoLDB
 ## SavedVariablesPerCharacter: QoLCharDB
 
@@ -16,6 +16,7 @@ Modules/Todo/Reference.lua
 Modules/Todo/FishingPanel.lua
 Modules/Todo/HelpersPanel.lua
 Modules/Todo/ContactsPanel.lua
+Modules/Todo/FlyoutsPanel.lua
 Modules/Todo/Dialogs.lua
 Modules/Todo/MainFrame.lua
 Modules/Todo/Tabs.lua
@@ -40,3 +41,6 @@ Modules/Mail/Panel.lua
 Modules/Trinkets/Trinkets.lua
 
 Modules/Cooking/Cooking.lua
+
+Modules/Flyouts/Flyouts.lua
+Modules/Flyouts/Popup.lua
