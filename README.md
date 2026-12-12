@@ -161,6 +161,25 @@ A **Contacts** panel beside the mail window, shown on the Send Mail tab.
 | `/qol mail note <name> <text>` | Set a contact's note |
 | `/qol mail show` / `hide` | Turn the mailbox panel on or off |
 
+### Flyouts (`/qol flyouts`)
+
+One action bar button opens a small popup bar of spells and items, like the mage portal flyout. Built on the ideas and code of [Flyout Bars](https://github.com/saestad/Forever-Flyout-Bars) by saestad (MIT License, see `QoL/Modules/Flyouts/LICENSE-FlyoutBars.txt`), cut down to the basics.
+
+- Open the **Flyouts** tab in the QoL window, type a name and click **Create**. Each flyout uses one account-wide macro with that name.
+- Drop spells, items or mounts on its grid, or type a name or ID (or shift-click a link) into the box under it. Drag to reorder, shift-click to move a button to the front, right-click to remove. Up to 24 buttons.
+- Drag the flyout's icon from the list (or click **Pick up**) onto an action bar. Clicking that button opens the flyout next to it, and the first button's icon and cooldown show on it.
+- Choose whether it opens up, down, left or right, how many columns or rows it uses, and whether it closes after you use a button.
+- Buttons show cooldowns and item counts, and dim when you're out of mana or can't use them.
+- Opening it and using it works in combat. Click the action button again, press Escape or click elsewhere to close it. Flyouts can only be changed out of combat. QoL never changes Blizzard's action bars; it only looks for the button holding the macro.
+- If you also run the Flyout Bars addon, the two don't share anything: QoL's flyouts are separate, and a name already used by one of its macros can't be reused.
+
+| Command | What it does |
+| --- | --- |
+| `/qol flyouts` | Open the Flyouts tab |
+| `/qol flyouts new <name>` | Create a flyout |
+| `/qol flyouts list` | List your flyouts |
+| `/qol flyouts scan` | Find the action buttons holding your flyouts again |
+
 ## Install
 
 1. With WowUp: Get Addons, Install from URL, `https://github.com/patrickpoulin/qol`. Or by hand: copy the `QoL` folder into `World of Warcraft/_forever_/Interface/AddOns/`.

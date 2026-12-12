@@ -37,4 +37,8 @@ read_globals = {
     "UnitExists", "UnitIsPlayer", "UnitIsUnit", "UnitName", "GetUnitName", "UnitClass", "UnitLevel",
     "IsInGuild", "GuildRoster", "C_GuildInfo", "GetNumGuildMembers", "GetGuildRosterInfo",
     "C_FriendList", "GetNumFriends", "GetFriendInfo",
+    -- Flyouts module
+    "GetMacroInfo", "GetMacroIndexByName", "GetNumMacros", "CreateMacro", "EditMacro", "DeleteMacro",
+    "PickupMacro", "GetCursorInfo", "GetTime", "strtrim",
+    "SecureHandlerWrapScript", "SecureHandlerSetFrameRef",
 }
