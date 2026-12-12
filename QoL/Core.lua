@@ -12,6 +12,7 @@ local DB_VERSION = 1
 
 -- Keys of modules that no longer exist, so their saved settings get cleared.
 local RETIRED_MODULES = {
+    "price",      -- vendor sell price on item tooltips, removed in 0.17.4
     "dpm",        -- damage per mana, removed in 0.22.0
     "zeppelins",  -- zeppelin and boat map pins, removed in 0.23.0
     "flights",    -- flight master map pins, removed in 0.23.0
