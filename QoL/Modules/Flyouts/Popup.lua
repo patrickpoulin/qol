@@ -378,20 +378,6 @@ function F:IsPlaced(bar)
     return fr and fr.anchor ~= nil
 end
 
--- Show or hide a flyout from the Flyouts tab (out of combat only).
-function F:Preview(bar)
-    if not self:CheckCombat() then return end
-    if not self.frames[bar.id] then self:BuildBar(bar) end
-    local fr = self.frames[bar.id]
-    if not fr then return end
-    if fr.popup:IsShown() then
-        fr.popup:Hide()
-    elseif #bar.entries > 0 then
-        self:ApplyAnchor(bar, fr.anchor)
-        fr.popup:Show()
-    end
-end
-
 function F:IsPopupShown(bar)
     local fr = self.frames[bar.id]
     return fr and fr.popup:IsShown()
@@ -409,7 +395,6 @@ clickWatcher:SetScript("OnEvent", QoL:Guard("Flyout clicks", function()
     elseif _G.GetMouseFocus then
         focus = _G.GetMouseFocus()
     end
-    if focus and F.previewButton and focus == F.previewButton then return end
     for id, fr in pairs(F.frames) do
         local popup = fr.popup
         if popup:IsShown() and not popup:IsMouseOver() and not (fr.anchor and fr.anchor:IsMouseOver()) then
