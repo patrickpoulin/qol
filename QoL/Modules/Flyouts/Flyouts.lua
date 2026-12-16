@@ -1,9 +1,9 @@
--- Flyouts: one action bar button opens a small popup bar of spells and items,
+-- Flyouts: one action bar button opens a small popup bar of spells,
 -- like the mage portal flyout.
 --
 -- Based on Flyout Bars by saestad (https://github.com/saestad/Forever-Flyout-Bars),
 -- MIT License, Copyright (c) 2026 saestad. See LICENSE-FlyoutBars.txt in this folder.
--- This is a cut-down rewrite: spells and items only, no bars inside bars, no
+-- This is a cut-down rewrite: spells only (dragged from the spellbook), no bars inside bars, no
 -- popup keys and no import.
 --
 -- How it works: each flyout has an account-wide macro "/click QoLFlyoutToggle<id>".
@@ -17,7 +17,7 @@ local QoL = ns.QoL
 
 local F = QoL:RegisterModule("flyouts", {
     name = "Flyouts",
-    description = "one action button opens a popup bar of spells and items",
+    description = "one action button opens a popup bar of spells",
     defaults = {
         bars = {},
         nextId = 1,
@@ -57,14 +57,6 @@ end
 function F.GetSpellIcon(id)
     if C_Spell and C_Spell.GetSpellTexture then return C_Spell.GetSpellTexture(id) end
     return _G.GetSpellTexture and _G.GetSpellTexture(id)
-end
-
-local function lookupSpellID(nameOrID)
-    if C_Spell and C_Spell.GetSpellInfo then
-        local info = C_Spell.GetSpellInfo(nameOrID)
-        return info and info.spellID
-    end
-    if _G.GetSpellInfo then return select(7, _G.GetSpellInfo(nameOrID)) end
 end
 
 function F.GetItemName(id)
@@ -150,7 +142,8 @@ function F:SetEntryTooltip(tt, e)
     end
 end
 
--- Whatever is on the cursor (spellbook, bags, mount journal), or nil and why not.
+-- The spell on the cursor, dragged from the spellbook, or nil and why not.
+-- (Flyouts saved by 0.30.0 may still hold items; those keep working.)
 function F:EntryFromCursor()
     local kind, a, b, c, d = GetCursorInfo()
     if kind == "spell" then
@@ -159,34 +152,28 @@ function F:EntryFromCursor()
             id = select(2, _G.GetSpellBookItemInfo(a, b)) -- older clients: slot and book only
         end
         if type(id) == "number" then return { type = "spell", id = id } end
-    elseif kind == "item" then
-        if type(a) == "number" then return { type = "item", id = a } end
-    elseif kind == "mount" then
-        local journal = _G.C_MountJournal
-        local spellID = journal and journal.GetMountInfoByID and select(2, journal.GetMountInfoByID(a))
-        if spellID then return { type = "spell", id = spellID } end
-    elseif kind == "companion" then
-        local spellID = _G.GetCompanionInfo and select(3, _G.GetCompanionInfo(b, a))
-        if spellID then return { type = "spell", id = spellID } end
     end
-    if kind then return nil, "Flyouts only hold spells and items." end
+    if kind then return nil, "Flyouts only hold spells. Drag them from your spellbook." end
 end
 
--- A spell or item from a name, ID or chat link.
-function F:EntryFromText(text)
-    text = strtrim(text or "")
-    if text == "" then return nil, "Type a spell or item name, an ID, or shift-click a link." end
-    local spellLink = text:match("|Hspell:(%d+)")
-    local itemLink = text:match("|Hitem:(%d+)")
-    if not itemLink then
-        local id = tonumber(spellLink or text) or lookupSpellID(text)
-        if id and F.GetSpellName(id) then return { type = "spell", id = id } end
+-- Open the spellbook, out of combat (opening it from addon code in combat can
+-- be blocked). Tries each way the different clients offer.
+function F:OpenSpellbook()
+    if not self:CheckCombat() then return end
+    local util = _G.PlayerSpellsUtil
+    if _G.ToggleSpellBook then
+        local book = _G.BOOKTYPE_SPELL or "spell"
+        local frame = _G.SpellBookFrame
+        if not (frame and frame:IsShown()) then _G.ToggleSpellBook(book) end
+    elseif util and util.OpenToSpellBookTab then
+        util.OpenToSpellBookTab()
+    elseif util and util.ToggleSpellBookFrame then
+        util.ToggleSpellBookFrame()
+    elseif _G.SpellbookMicroButton then
+        _G.SpellbookMicroButton:Click()
+    else
+        self:Notify("Couldn't open the spellbook. Press its key (P by default).")
     end
-    if not spellLink then
-        local id = QoL.GetItemInfoInstant(tonumber(itemLink or text) or text)
-        if id then return { type = "item", id = id } end
-    end
-    return nil, ("No spell or item called %s. Items you haven't seen this session need their ID or a link."):format(text)
 end
 
 local function sameEntry(a, b) return a.type == b.type and a.id == b.id end
@@ -397,7 +384,7 @@ function F:OnSlash(args)
         end
     elseif cmd == "new" then
         local bar = self:CreateBar(rest)
-        if bar then QoL:Print(("created flyout \"%s\". Add spells and items on the Flyouts tab."):format(bar.name)) end
+        if bar then QoL:Print(("created flyout \"%s\". Drag spells into it on the Flyouts tab."):format(bar.name)) end
     elseif cmd == "list" then
         if #self.db.bars == 0 then return QoL:Print("no flyouts yet.") end
         for _, bar in ipairs(self.db.bars) do

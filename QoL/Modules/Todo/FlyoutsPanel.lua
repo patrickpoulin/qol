@@ -1,4 +1,4 @@
--- The built-in Flyouts tab: create flyouts, fill them with spells and items,
+-- The built-in Flyouts tab: create flyouts, fill them with spells from the spellbook,
 -- and drag their macro onto an action bar. The flyouts themselves live in the
 -- Flyouts module (ns.Flyouts), which loads after this file, so it is only
 -- looked up when the tab is used.
@@ -205,7 +205,7 @@ local function createSlot(self, parent, i)
             GameTooltip:AddLine("Drag to move. Shift-click: make first. Right-click: remove.", 0.5, 0.5, 0.5, true)
         else
             GameTooltip:SetText("Empty", 1, 1, 1)
-            GameTooltip:AddLine("Drop a spell, item or mount here.", nil, nil, nil, true)
+            GameTooltip:AddLine("Drag a spell here from your spellbook.", nil, nil, nil, true)
         end
         GameTooltip:Show()
     end)
@@ -243,35 +243,32 @@ function T:CreateFlyoutsPanel(parent)
 
     p.empty = child:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     p.empty:SetJustifyH("LEFT")
-    p.empty:SetText("No flyouts yet. Name one above, then drop spells and items into it.")
+    p.empty:SetText("No flyouts yet. Name one above, then drag spells into it from your spellbook.")
     p.rows = {}
 
     -- Selected flyout
     p.title = child:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     p.title:SetJustifyH("LEFT")
     p.title:SetWordWrap(false)
-    p.pickup = createButton(child, "Pick up", 70)
-    p.pickup:SetScript("OnClick", function() local bar = selectedBar() if bar then F():PickupMacro(bar) end end)
-    setTooltip(p.pickup, "Pick up", "Puts the flyout's macro on your cursor. Drop it on an action bar.")
-    p.preview = createButton(child, "Show", 60)
-    p.preview:SetScript("OnClick", function() local bar = selectedBar() if bar then F():Preview(bar) end end)
-    setTooltip(p.preview, "Show", "Opens or closes the flyout, so you can see how it looks.")
+    p.pickup = createButton(child, "Drag From Here", 110)
+    p.pickup:RegisterForDrag("LeftButton")
+    local function pickup() local bar = selectedBar() if bar then F():PickupMacro(bar) end end
+    p.pickup:SetScript("OnDragStart", pickup)
+    p.pickup:SetScript("OnClick", pickup)
+    setTooltip(p.pickup, "Drag From Here", "Drag this onto an action bar. Clicking that action button opens the flyout.")
+
+    p.hint = child:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    p.hint:SetJustifyH("LEFT")
+    p.hint:SetText("Open your spellbook and drag spells onto the grid below. "
+        .. "Drag a button to move it, shift-click to make it first, right-click to remove it.")
+
+    p.spellbook = createButton(child, "Open Spellbook", 120)
+    p.spellbook:SetScript("OnClick", function() F():OpenSpellbook() end)
+    setTooltip(p.spellbook, "Open Spellbook", "Opens your spellbook so you can drag spells into this flyout.")
 
     p.grid = CreateFrame("Frame", nil, child)
     p.slots = {}
     for i = 1, 24 do p.slots[i] = createSlot(self, p.grid, i) end
-    p.hint = child:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    p.hint:SetJustifyH("LEFT")
-    p.hint:SetText("Drop spells, items or mounts on the grid, or type one below. Shift-click a link to add it.")
-
-    p.addBox = createEditBox(child, "Spell or item, press Enter", 255)
-    p.addBox:SetScript("OnEnterPressed", function(box)
-        local mod, bar = F(), selectedBar()
-        if not bar then return end
-        local entry, err = mod:EntryFromText(box:GetText())
-        if not entry then return mod:Notify(err) end
-        if mod:AddEntry(bar, entry) then box:SetText("") end
-    end)
 
     p.dirLabel = child:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     p.dirLabel:SetText("Opens")
@@ -306,17 +303,6 @@ function T:CreateFlyoutsPanel(parent)
     p.feedback = child:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     p.feedback:SetJustifyH("LEFT")
 
-    -- Shift-clicking a spell or item link while the add box has focus types it in.
-    local function onInsertLink(link)
-        if p.addBox:HasFocus() and type(link) == "string" then p.addBox:Insert(link) end
-    end
-    local util = _G.ChatFrameUtil
-    if util and util.InsertLink then
-        hooksecurefunc(util, "InsertLink", onInsertLink)
-    elseif _G.ChatEdit_InsertLink then
-        hooksecurefunc("ChatEdit_InsertLink", onInsertLink)
-    end
-
     scroll:HookScript("OnHide", function() p.feedback:SetText("") end)
 end
 
@@ -335,7 +321,6 @@ local function hookFeedback(self)
     function mod.RefreshPanel()
         if self.flyoutsPanel and self.flyoutsPanel:IsShown() then self:RefreshFlyouts() end
     end
-    mod.previewButton = self.flyoutsPanel.preview
 end
 
 function T:ShowFlyouts()
@@ -365,7 +350,7 @@ function T:RefreshFlyouts()
 
     local bar = selectedBar()
     local shown = bar ~= nil
-    for _, w in ipairs({ p.title, p.pickup, p.preview, p.grid, p.hint, p.addBox, p.dirLabel,
+    for _, w in ipairs({ p.title, p.pickup, p.spellbook, p.grid, p.hint, p.dirLabel,
         p.linesLabel, p.minus, p.plusBtn, p.close }) do
         w:SetShown(shown)
     end
@@ -421,13 +406,20 @@ function T:LayoutFlyouts()
     local bar = selectedBar()
     if bar then
         y = y + GAP
-        p.preview:ClearAllPoints()
-        p.preview:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -y)
         p.pickup:ClearAllPoints()
-        p.pickup:SetPoint("RIGHT", p.preview, "LEFT", -4, 0)
+        p.pickup:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -y)
         p.title:ClearAllPoints()
         p.title:SetPoint("LEFT", child, "TOPLEFT", 2, -y - 11)
         p.title:SetPoint("RIGHT", p.pickup, "LEFT", -4, 0)
+        y = y + 22 + 6
+
+        p.hint:ClearAllPoints()
+        p.hint:SetPoint("TOPLEFT", child, "TOPLEFT", 2, -y)
+        p.hint:SetWidth(width - 4)
+        y = y + p.hint:GetStringHeight() + 6
+
+        p.spellbook:ClearAllPoints()
+        p.spellbook:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -y)
         y = y + 22 + 6
 
         -- as many slots per row as fit, showing every button plus one empty slot
@@ -449,15 +441,7 @@ function T:LayoutFlyouts()
         p.grid:SetSize(width, rows * (SLOT + SLOT_GAP))
         y = y + rows * (SLOT + SLOT_GAP)
 
-        p.hint:ClearAllPoints()
-        p.hint:SetPoint("TOPLEFT", child, "TOPLEFT", 2, -y)
-        p.hint:SetWidth(width - 4)
-        y = y + p.hint:GetStringHeight() + 6
-
-        p.addBox:ClearAllPoints()
-        p.addBox:SetPoint("TOPLEFT", child, "TOPLEFT", 6, -y)
-        p.addBox:SetWidth(width - 8)
-        y = y + 24 + GAP
+        y = y + GAP
 
         p.dirLabel:ClearAllPoints()
         p.dirLabel:SetPoint("TOPLEFT", child, "TOPLEFT", 2, -y - 5)
