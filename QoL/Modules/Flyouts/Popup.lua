@@ -378,11 +378,6 @@ function F:IsPlaced(bar)
     return fr and fr.anchor ~= nil
 end
 
-function F:IsPopupShown(bar)
-    local fr = self.frames[bar.id]
-    return fr and fr.popup:IsShown()
-end
-
 -- Out of combat, a click on any other part of the UI closes open popups too.
 -- (In combat only world clicks and Escape close them, through the secure closer.)
 local clickWatcher = CreateFrame("Frame")

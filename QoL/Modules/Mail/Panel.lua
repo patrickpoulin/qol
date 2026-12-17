@@ -53,7 +53,7 @@ function M:GuessNewName()
             return GetUnitName and GetUnitName("target", true) or UnitName("target")
         end
     end)
-    if ok and type(name) == "string" and not (issecretvalue and issecretvalue(name)) then
+    if ok and type(name) == "string" and not QoL.IsSecret(name) then
         return name
     end
     return ""

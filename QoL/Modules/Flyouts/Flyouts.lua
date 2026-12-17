@@ -112,13 +112,6 @@ function F:GetBar(id)
     end
 end
 
-function F:GetBarByName(name)
-    if not name then return end
-    for _, bar in ipairs(self.db.bars) do
-        if bar.name == name then return bar end
-    end
-end
-
 function F.ToggleName(bar)
     return F.TOGGLE_PREFIX .. bar.id
 end
@@ -158,8 +151,6 @@ function F:EntryFromCursor()
     if kind then return nil, "Flyouts hold spells and items. Drag them from your spellbook or bags." end
 end
 
--- Open the spellbook, out of combat (opening it from addon code in combat can
--- be blocked). Tries each way the different clients offer.
 -- Open all your bags, so items can be dragged in.
 function F:OpenBags()
     if _G.OpenAllBags then
@@ -173,6 +164,8 @@ function F:OpenBags()
     end
 end
 
+-- Open the spellbook, out of combat (opening it from addon code in combat can
+-- be blocked). Tries each way the different clients offer.
 function F:OpenSpellbook()
     if not self:CheckCombat() then return end
     local util = _G.PlayerSpellsUtil

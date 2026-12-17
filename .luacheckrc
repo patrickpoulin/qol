@@ -30,11 +30,11 @@ read_globals = {
     -- Global strings
     "ACCEPT", "CANCEL", "YES", "NO",
     -- Mail module
-    "SAVE", "UISpecialFrames", "Ambiguate", "issecretvalue",
+    "SAVE", "UISpecialFrames", "Ambiguate",
     "MailFrame", "SendMailFrame", "SendMailNameEditBox", "SendMailSubjectEditBox",
     "CLASS_SORT_ORDER", "LOCALIZED_CLASS_NAMES_MALE", "LOCALIZED_CLASS_NAMES_FEMALE",
     "RAID_CLASS_COLORS", "C_ClassColor",
-    "UnitExists", "UnitIsPlayer", "UnitIsUnit", "UnitName", "GetUnitName", "UnitClass", "UnitLevel",
+    "UnitIsPlayer", "UnitIsUnit", "GetUnitName", "UnitClass",
     "IsInGuild", "GuildRoster", "C_GuildInfo", "GetNumGuildMembers", "GetGuildRosterInfo",
     "C_FriendList", "GetNumFriends", "GetFriendInfo",
     -- Flyouts module

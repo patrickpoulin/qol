@@ -1,5 +1,5 @@
 -- Keeps contacts' class and level current from what the game already knows:
--- your own characters, the guild roster, online friends, and your target or mouseover.
+-- you, the guild roster, online friends, and your target or mouseover.
 -- Only updates people who are already contacts; never adds anyone.
 local _, ns = ...
 local QoL = ns.QoL
@@ -7,9 +7,7 @@ local M = ns.Mail
 
 -- Newer clients can hide unit details behind "secret" values; skip those.
 local function usable(v)
-    if v == nil then return false end
-    if issecretvalue and issecretvalue(v) then return false end
-    return true
+    return v ~= nil and not QoL.IsSecret(v)
 end
 
 local function readUnit(unit)

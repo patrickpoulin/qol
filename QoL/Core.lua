@@ -37,11 +37,6 @@ local function applyDefaults(target, defaults)
     return target
 end
 
--- A module is a table with optional fields:
---   name, description, defaults, charDefaults, slashHelp (list of lines)
---   OnLoad(self)          saved data is ready (self.db, self.charDB)
---   OnEnable(self)        player is in the world; build UI here
---   OnSlash(self, args)   handles "/qol <key> <args>"
 -- True for the "secret" values newer clients hand out in restricted
 -- situations (raids, combat). Comparing or doing maths on one is an error.
 function QoL.IsSecret(v)
@@ -74,6 +69,11 @@ function QoL:GuardScripts(label, frame, ...)
     end
 end
 
+-- A module is a table with optional fields:
+--   name, description, defaults, charDefaults, slashHelp (list of lines)
+--   OnLoad(self)          saved data is ready (self.db, self.charDB)
+--   OnEnable(self)        player is in the world; build UI here
+--   OnSlash(self, args)   handles "/qol <key> <args>"
 function QoL:RegisterModule(key, module)
     assert(not self.modules[key], "QoL module already registered: " .. key)
     module.key = key
