@@ -335,7 +335,7 @@ end
 function T:RefreshFlyouts()
     local p, mod = self.flyoutsPanel, F()
     if not p or not mod then return end
-    local bars = mod.db.bars
+    local bars = mod.charDB.bars
     if not selectedBar() and bars[1] then mod.selectedId = bars[1].id end
 
     for i, bar in ipairs(bars) do

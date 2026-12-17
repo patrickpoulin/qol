@@ -272,7 +272,7 @@ end
 
 function F:BuildAll()
     if InCombatLockdown() then self.pending = true return end
-    for _, bar in ipairs(self.db.bars) do
+    for _, bar in ipairs(self.charDB.bars) do
         local ok, err = pcall(self.BuildBar, self, bar)
         if not ok then QoL:Print(("|cffff5555flyout \"%s\" couldn't be built:|r %s"):format(bar.name, tostring(err))) end
     end
@@ -379,7 +379,7 @@ end
 function F:ScanAnchors()
     if InCombatLockdown() then self.pending = true return end
     local byName, found = {}, {}
-    for _, bar in ipairs(self.db.bars) do byName[bar.name] = bar end
+    for _, bar in ipairs(self.charDB.bars) do byName[bar.name] = bar end
     if next(byName) then
         local function check(f)
             if not f:IsVisible() then return end
@@ -396,7 +396,7 @@ function F:ScanAnchors()
         scan()
         -- A bar addon may have made new buttons since the list was built.
         local missing = false
-        for _, bar in ipairs(self.db.bars) do
+        for _, bar in ipairs(self.charDB.bars) do
             if not found[bar.id] then missing = true end
         end
         if missing and GetTime() - collectedAt >= RECOLLECT then
@@ -404,7 +404,7 @@ function F:ScanAnchors()
             scan()
         end
     end
-    for _, bar in ipairs(self.db.bars) do self:ApplyAnchor(bar, found[bar.id]) end
+    for _, bar in ipairs(self.charDB.bars) do self:ApplyAnchor(bar, found[bar.id]) end
     self:Refresh()
 end
 

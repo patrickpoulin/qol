@@ -6,19 +6,22 @@
 -- This is a cut-down rewrite: spells and items dragged in from the spellbook and bags, no bars inside bars, no
 -- popup keys and no import.
 --
--- How it works: each flyout has an account-wide macro "/click QoLFlyoutToggle<id>".
+-- Flyouts belong to one character: they're saved per character, and each one
+-- has a macro in that character's own macros, "/click QoLFlyoutToggle<id>".
 -- That toggle is a secure button that shows or hides the popup from the
 -- restricted environment, so opening, casting and closing all work in combat.
 -- Frames, attributes and macros are only ever changed out of combat; changes
 -- asked for in combat wait for PLAYER_REGEN_ENABLED. Blizzard's action bars are
--- only read (to find the button holding the macro), never changed.
+-- only read (to find the button holding the macro). The one exception is the
+-- one-time move from account-wide macros (0.35 and earlier), which puts the new
+-- character macro back on the action slots the old one was on, out of combat.
 local _, ns = ...
 local QoL = ns.QoL
 
 local F = QoL:RegisterModule("flyouts", {
     name = "Flyouts",
     description = "one action button opens a popup bar of spells and items",
-    defaults = {
+    charDefaults = {
         bars = {},
         nextId = 1,
     },
@@ -97,17 +100,26 @@ end
 ---------------------------------------------------------------------------
 
 function F:OnLoad()
-    for _, bar in ipairs(self.db.bars) do
+    -- Up to 0.35 flyouts were shared by every character. The first character
+    -- to log in after the update keeps them; the others start empty.
+    local old = self.db.bars
+    if type(old) == "table" and #old > 0 and #self.charDB.bars == 0 then
+        self.charDB.bars = old
+        self.charDB.nextId = math.max(self.charDB.nextId or 1, self.db.nextId or 1)
+        self.claimed = #old
+    end
+    self.db.bars, self.db.nextId = nil, nil
+    for _, bar in ipairs(self.charDB.bars) do
         for k, v in pairs(BAR_DEFAULTS) do
             if bar[k] == nil then bar[k] = v end
         end
         bar.entries = bar.entries or {}
-        if bar.id >= self.db.nextId then self.db.nextId = bar.id + 1 end
+        if bar.id >= self.charDB.nextId then self.charDB.nextId = bar.id + 1 end
     end
 end
 
 function F:GetBar(id)
-    for _, bar in ipairs(self.db.bars) do
+    for _, bar in ipairs(self.charDB.bars) do
         if bar.id == id then return bar end
     end
 end
@@ -237,14 +249,56 @@ local function macroBarId(index)
     return body and tonumber(body:match("/click " .. F.TOGGLE_PREFIX .. "(%d+)"))
 end
 
--- This flyout's macro index, found by name, then by its /click line.
+local function maxAccountMacros() return _G.MAX_ACCOUNT_MACROS or 120 end
+local function isCharacterMacro(index) return index > maxAccountMacros() end
+
+-- This flyout's macro index, found by name, then by its /click line in this
+-- character's macros (and in the account-wide ones, from before 0.36).
 function F:FindMacro(bar)
     local idx = GetMacroIndexByName(bar.name)
     if idx and idx > 0 and macroBarId(idx) == bar.id then return idx end
-    local numAccount = GetNumMacros()
+    local numAccount, numChar = GetNumMacros()
+    local first = maxAccountMacros() + 1
+    for i = first, first + (numChar or 0) - 1 do
+        if macroBarId(i) == bar.id then return i end
+    end
     for i = 1, numAccount do
         if macroBarId(i) == bar.id then return i end
     end
+end
+
+local GetActionInfo = _G.GetActionInfo or (_G.C_ActionBar and _G.C_ActionBar.GetActionInfo)
+
+-- Move a flyout's account-wide macro (0.35 and earlier) into this character's
+-- macros, so other characters don't see it, and put it back on the same action
+-- slots. Out of combat only. Returns the new index, or nil if it couldn't.
+function F:MoveMacroToCharacter(bar, idx)
+    if InCombatLockdown() then self.pending = true return end
+    local _, numChar = GetNumMacros()
+    if (numChar or 0) >= (_G.MAX_CHARACTER_MACROS or 18) then
+        if not self.warnedFull then
+            self.warnedFull = true
+            self:Notify(("Your character macro slots are full, so the flyout \"%s\" still uses an account-wide macro. "
+                .. "Free a character macro slot and /reload."):format(bar.name))
+        end
+        return
+    end
+    local slots = {}
+    for slot = 1, 180 do
+        local kind, id = GetActionInfo(slot)
+        if kind == "macro" and id == idx then slots[#slots + 1] = slot end
+    end
+    DeleteMacro(idx)
+    local newIdx = CreateMacro(bar.name, self.QUESTION_ICON, self:MacroBody(bar), true)
+    if newIdx then
+        ClearCursor()
+        for _, slot in ipairs(slots) do
+            PickupMacro(newIdx)
+            PlaceAction(slot)
+            ClearCursor()
+        end
+    end
+    return newIdx
 end
 
 function F:MacroBody(bar)
@@ -265,6 +319,9 @@ function F:SyncMacro(bar, create)
     if InCombatLockdown() then self.pending = true return end
     local body = self:MacroBody(bar)
     local idx = self:FindMacro(bar)
+    if idx and not isCharacterMacro(idx) then
+        idx = self:MoveMacroToCharacter(bar, idx) or idx
+    end
     if idx then
         local name, _, current = GetMacroInfo(idx)
         if name ~= bar.name or strtrim(current or "") ~= body then
@@ -277,22 +334,23 @@ function F:SyncMacro(bar, create)
     if other and other > 0 then
         return self:Notify(("You already have a macro called \"%s\". Rename the flyout or that macro."):format(bar.name))
     end
-    if GetNumMacros() >= (_G.MAX_ACCOUNT_MACROS or 120) then
-        return self:Notify("Your account-wide macro slots are full. Delete a macro and try again.")
+    local _, numChar = GetNumMacros()
+    if (numChar or 0) >= (_G.MAX_CHARACTER_MACROS or 18) then
+        return self:Notify("This character's macro slots are full. Delete one of its macros and try again.")
     end
-    return CreateMacro(bar.name, self.QUESTION_ICON, body, nil)
+    return CreateMacro(bar.name, self.QUESTION_ICON, body, true)
 end
 
 function F:SyncAllMacros()
     if InCombatLockdown() then self.pending = true return end
-    for _, bar in ipairs(self.db.bars) do self:SyncMacro(bar) end
+    for _, bar in ipairs(self.charDB.bars) do self:SyncMacro(bar) end
 end
 
 function F:ValidateName(name, ignoreBar)
     name = strtrim(name or "")
     if name == "" then return nil, "Give the flyout a name." end
     if #name > self.MAX_NAME then return nil, ("Names can be at most %d letters (the macro name limit)."):format(self.MAX_NAME) end
-    for _, b in ipairs(self.db.bars) do
+    for _, b in ipairs(self.charDB.bars) do
         if b ~= ignoreBar and b.name:lower() == name:lower() then
             return nil, ("There's already a flyout called \"%s\"."):format(b.name)
         end
@@ -308,10 +366,10 @@ function F:CreateBar(name)
     if not self:CheckCombat() then return end
     local valid, err = self:ValidateName(name)
     if not valid then return self:Notify(err) end
-    local bar = { id = self.db.nextId, name = valid, entries = {} }
+    local bar = { id = self.charDB.nextId, name = valid, entries = {} }
     for k, v in pairs(BAR_DEFAULTS) do bar[k] = v end
-    self.db.nextId = self.db.nextId + 1
-    table.insert(self.db.bars, bar)
+    self.charDB.nextId = self.charDB.nextId + 1
+    table.insert(self.charDB.bars, bar)
     self:BuildBar(bar)
     self:SyncMacro(bar, true)
     self.selectedId = bar.id
@@ -336,8 +394,8 @@ function F:DeleteBar(bar)
     if not self:CheckCombat() then return end
     local idx = self:FindMacro(bar)
     if idx then DeleteMacro(idx) end
-    for i, b in ipairs(self.db.bars) do
-        if b == bar then table.remove(self.db.bars, i) break end
+    for i, b in ipairs(self.charDB.bars) do
+        if b == bar then table.remove(self.charDB.bars, i) break end
     end
     self:ReleaseBar(bar.id)
     if self.selectedId == bar.id then self.selectedId = nil end
@@ -373,6 +431,10 @@ function F:OnEnable()
         end
         if event == "PLAYER_ENTERING_WORLD" then
             self:SyncAllMacros()
+            if self.claimed then
+                QoL:Print(("your %d flyout(s) now belong to this character. Your other characters start with none."):format(self.claimed))
+                self.claimed = nil
+            end
         elseif event == "PLAYER_REGEN_ENABLED" and self.pending then
             self.pending = false
             self:BuildAll()
@@ -397,8 +459,8 @@ function F:OnSlash(args)
         local bar = self:CreateBar(rest)
         if bar then QoL:Print(("created flyout \"%s\". Drag spells and items into it on the Flyouts tab."):format(bar.name)) end
     elseif cmd == "list" then
-        if #self.db.bars == 0 then return QoL:Print("no flyouts yet.") end
-        for _, bar in ipairs(self.db.bars) do
+        if #self.charDB.bars == 0 then return QoL:Print("no flyouts yet.") end
+        for _, bar in ipairs(self.charDB.bars) do
             QoL:Print(("%s - %d buttons, opens %s%s"):format(bar.name, #bar.entries, bar.direction:lower(),
                 self:IsPlaced(bar) and "" or ", not on an action bar"))
         end

@@ -169,7 +169,8 @@ A **Contacts** panel beside the mail window, shown on the Send Mail tab.
 
 One action bar button opens a small popup bar of spells and items (food, cooking gear, a sleeping bag), like the mage portal flyout. Built on the ideas and code of [Flyout Bars](https://github.com/saestad/Forever-Flyout-Bars) by saestad (MIT License, see `QoL/Modules/Flyouts/LICENSE-FlyoutBars.txt`), cut down to the basics.
 
-- Open the **Flyouts** tab in the QoL window, type a name and click **Create**. Each flyout uses one account-wide macro with that name.
+- Open the **Flyouts** tab in the QoL window, type a name and click **Create**. Flyouts belong to the character that made them: other characters don't see them. Each one uses one of that character's own macro slots, named like the flyout.
+- Updating from 0.35 or earlier: the first character you log in with keeps your existing flyouts, and their macros move into that character's macros, back on the same action buttons. Your other characters start with none.
 - Click **Open Spellbook** or **Open Bags** and drag spells or items onto the flyout's grid. Drag a button to move it, shift-click to make it first, right-click to remove it. Up to 24 buttons.
 - Drag **Drag From Here** (or the flyout's icon in the list) onto an action bar. Clicking that action button opens the flyout next to it, and the first button's icon and cooldown show on it.
 - Choose whether it opens up, down, left or right, how many columns or rows it uses, and whether it closes after you use a button.
