@@ -39,6 +39,6 @@ read_globals = {
     "C_FriendList", "GetNumFriends", "GetFriendInfo",
     -- Flyouts module
     "GetMacroInfo", "GetMacroIndexByName", "GetNumMacros", "CreateMacro", "EditMacro", "DeleteMacro",
-    "PickupMacro", "GetCursorInfo", "GetTime", "strtrim",
+    "PickupMacro", "PlaceAction", "GetCursorInfo", "GetTime", "strtrim",
     "SecureHandlerWrapScript", "SecureHandlerSetFrameRef",
 }
