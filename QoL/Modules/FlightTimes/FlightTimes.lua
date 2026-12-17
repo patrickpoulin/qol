@@ -1,13 +1,14 @@
--- Flight times ("/qol flighttimes"): learns how long each flight takes by
--- timing your own flights, shows that time on the flight master's map when you
--- hover a destination, and shows a small countdown bar while you fly.
+-- Flight times ("/qol flighttimes"): shows how long a flight takes on the
+-- flight master's map when you hover a destination, and a small countdown bar
+-- while you fly.
 --
--- Works like InFlight and FlightMap: the time of a route is measured from
--- take-off to landing and saved per faction, start and destination (routes
--- can differ by faction even between the same two towns). The latest flight on
--- a route replaces the old time. A route you haven't flown yet says so; QoL
--- ships no preset times, because Forever's routes aren't known to match
--- Classic's. A /reload mid-flight keeps the timer going; a flight cut short by
+-- Works like InFlight and FlightMap. QoL ships about 900 routes' times
+-- (Presets.lua, from InFlight's WoW Forever data, keyed by taxi node ID), and
+-- also times every flight you take, from take-off to landing, saved per
+-- faction, start and destination (routes can differ by faction even between
+-- the same two towns). A time you've flown wins over the built-in one, and the
+-- latest flight on a route replaces the old time. A route neither knows says
+-- so. A /reload mid-flight keeps the timer going; a flight cut short by
 -- logging out isn't saved.
 local _, ns = ...
 local QoL = ns.QoL
@@ -35,12 +36,13 @@ local M = QoL:RegisterModule("flighttimes", {
         "/qol flighttimes - turn flight times on or off (or on / off)",
         "/qol flighttimes list - print every flight time QoL knows",
         "/qol flighttimes test | reset - preview the countdown bar, or move it back",
-        "/qol flighttimes clear - forget every learned flight time",
+        "/qol flighttimes clear - forget the flight times you timed (built-in times stay)",
     },
 })
 ns.FlightTimes = M
 
 M.nodeNames = {} -- [taxi node index] = name, while the flight map is open
+M.nodeIDs = {}   -- [taxi node index] = taxi node ID, for the built-in times
 local tooltipHasLine = false -- the flight time is already on the tooltip that's showing
 
 -- Helpers -----------------------------------------------------------------
@@ -66,10 +68,38 @@ function M.FormatTime(seconds)
     return ("%d:%02d"):format(math.floor(seconds / 60), seconds % 60)
 end
 
-function M:GetTime(fromName, toName, fac)
+-- WoW Forever's Frequent Flier legacy perk (node 110300 of the Adventure
+-- tree) makes flights 20% faster. Built-in times are without it; times you fly
+-- yourself already include it.
+local function speedFactor()
+    local legacy = _G.Constants and _G.Constants.LegacyConsts
+    local traits = _G.C_Traits
+    if not (legacy and legacy.LEGACY_TREE_ADVENTURE_ID and traits and traits.GetConfigIDByTreeID) then
+        return 1
+    end
+    local ok, factor = pcall(function()
+        local configID = traits.GetConfigIDByTreeID(legacy.LEGACY_TREE_ADVENTURE_ID)
+        local node = configID and traits.GetNodeInfo(configID, 110300)
+        return (node and node.activeRank and node.activeRank > 0) and 1 / 1.2 or 1
+    end)
+    return ok and factor or 1
+end
+
+function M:GetPresetTime(fromID, toID, fac)
+    local presets = ns.FlightTimePresets
+    local byFrom = fromID and toID and presets and presets[fac or faction()]
+    local t = byFrom and byFrom[fromID] and byFrom[fromID][toID]
+    return t and t * speedFactor()
+end
+
+-- Seconds a flight takes: your own time on the route if you've flown it,
+-- otherwise the built-in one (from the node IDs), otherwise nil.
+function M:GetTime(fromName, toName, fac, fromID, toID)
     local byFaction = self.db.times[fac or faction()]
     local byFrom = byFaction and byFaction[fromName]
-    return byFrom and byFrom[toName]
+    local learned = byFrom and byFrom[toName]
+    if learned then return learned end
+    return self:GetPresetTime(fromID, toID, fac)
 end
 
 function M:SaveTime(fromName, toName, fac, seconds)
@@ -85,13 +115,30 @@ end
 -- starts the map has closed and the names may be gone.
 function M:ReadTaxiNodes()
     wipe(self.nodeNames)
-    self.currentNode = nil
+    wipe(self.nodeIDs)
+    self.currentNode, self.currentNodeID = nil, nil
     local count = _G.NumTaxiNodes and _G.NumTaxiNodes() or 0
     for i = 1, count do
         local name = _G.TaxiNodeName(i)
         self.nodeNames[i] = name
         if _G.TaxiNodeGetType and _G.TaxiNodeGetType(i) == "CURRENT" then
             self.currentNode = name
+        end
+    end
+    -- Node IDs (what the built-in times are keyed by) come from C_TaxiMap.
+    local taxiMap = _G.C_TaxiMap
+    local flightMap = _G.FlightMapFrame
+    local mapID = (flightMap and flightMap.GetMapID and flightMap:GetMapID())
+        or (_G.GetTaxiMapID and _G.GetTaxiMapID())
+    local current = _G.Enum and _G.Enum.FlightPathState and _G.Enum.FlightPathState.Current
+    if taxiMap and taxiMap.GetAllTaxiNodes and mapID then
+        for _, node in ipairs(taxiMap.GetAllTaxiNodes(mapID) or {}) do
+            if node.slotIndex and node.nodeID then
+                self.nodeIDs[node.slotIndex] = node.nodeID
+                if (current and node.state == current) or node.name == self.currentNode then
+                    self.currentNodeID = node.nodeID
+                end
+            end
         end
     end
 end
@@ -105,7 +152,7 @@ function M:AddTooltipLine(index)
     local to = self.nodeNames[index] or (_G.TaxiNodeName and _G.TaxiNodeName(index))
     if not (from and to) then return end
     tooltipHasLine = true
-    local t = self:GetTime(from, to)
+    local t = self:GetTime(from, to, nil, self.currentNodeID, self.nodeIDs[index])
     if t then
         GameTooltip:AddLine("Flight time: " .. M.FormatTime(t), 0.6, 0.9, 1)
     else
@@ -147,7 +194,10 @@ end
 function M:OnTakeTaxiNode(index)
     local to = self.nodeNames[index] or (_G.TaxiNodeName and _G.TaxiNodeName(index))
     if not (self.currentNode and to) then return end
-    self.pending = { from = self.currentNode, to = to, faction = faction(), at = GetTime() }
+    self.pending = {
+        from = self.currentNode, to = to, faction = faction(), at = GetTime(),
+        fromID = self.currentNodeID, toID = self.nodeIDs[index],
+    }
     self.driver:Show()
 end
 
@@ -159,8 +209,11 @@ function M:StartFlight(info, startedAt)
         startedAt = startedAt,
         clock = GetTime() - (now - startedAt),
     }
-    self.charDB.flight = { from = info.from, to = info.to, faction = info.faction, startedAt = startedAt }
-    self.flight.estimate = self:GetTime(info.from, info.to, info.faction)
+    self.charDB.flight = {
+        from = info.from, to = info.to, faction = info.faction, startedAt = startedAt,
+        fromID = info.fromID, toID = info.toID,
+    }
+    self.flight.estimate = self:GetTime(info.from, info.to, info.faction, info.fromID, info.toID)
     self:UpdateBar()
 end
 
@@ -411,8 +464,16 @@ function M:PrintList()
             end
         end
     end
+    local presets = 0
+    for _, byFrom in pairs(ns.FlightTimePresets or {}) do
+        for _, byTo in pairs(byFrom) do
+            for _ in pairs(byTo) do presets = presets + 1 end
+        end
+    end
     if count == 0 then
-        QoL:Print("no flight times yet. Take a flight and QoL will time it.")
+        QoL:Print(("no flights timed by you yet. %d built-in route times are used until you fly a route."):format(presets))
+    else
+        print(("  plus %d built-in route times for routes you haven't flown."):format(presets))
     end
 end
 
@@ -435,14 +496,15 @@ function M:OnSlash(args)
         QoL:Print("flight timer moved back to the top of the screen.")
     elseif cmd == "clear" then
         wipe(self.db.times)
-        QoL:Print("forgot every flight time.")
+        QoL:Print("forgot every flight time you timed. The built-in times stay.")
     elseif cmd == "debug" then
         local p = function(...) print("  " .. string.format(...)) end
         QoL:Print("flight times debug")
         p("enabled: %s, on taxi: %s, faction: %s", tostring(self.db.enabled), tostring(onTaxi()), faction())
         p("TakeTaxiNode: %s, TaxiButton1: %s, FlightMap pins: %s", tostring(_G.TakeTaxiNode ~= nil),
             tostring(_G.TaxiButton1 ~= nil), tostring(self.pinsHooked == true))
-        p("current node: %s", tostring(self.currentNode))
+        p("current node: %s (ID %s), speed factor: %.2f", tostring(self.currentNode),
+            tostring(self.currentNodeID), speedFactor())
         if self.flight then
             p("flying %s to %s, %.0fs in, estimate %s", self.flight.from, self.flight.to,
                 GetTime() - self.flight.clock, tostring(self.flight.estimate))
