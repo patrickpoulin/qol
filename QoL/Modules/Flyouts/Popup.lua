@@ -138,7 +138,14 @@ end
 local function createButton(fr, i)
     local popup = fr.popup
     local b = CreateFrame("Button", popup:GetName() .. "Button" .. i, popup, "SecureActionButtonTemplate")
-    b:RegisterForClicks("AnyUp", "AnyDown")
+    -- Newer clients run secure clicks on key down or up per the user's setting
+    -- and need both registered; older ones would fire twice, so only the
+    -- release there (as the one-key fishing button does).
+    if GetCVar("ActionButtonUseKeyDown") ~= nil then
+        b:RegisterForClicks("AnyUp", "AnyDown")
+    else
+        b:RegisterForClicks("AnyUp")
+    end
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetAllPoints()
     b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
@@ -338,13 +345,42 @@ function F:AnchorFromMouse(id)
     end
 end
 
--- Look through the visible frames for action buttons holding a flyout macro.
+-- Every action button in the UI (Blizzard's and bar addons'), found by
+-- walking all frames once. Walking every frame is slow with a big UI, so the
+-- list is kept and only rebuilt after a loading screen, when an addon loads,
+-- on /qol flyouts scan, or (at most every RECOLLECT seconds) when a flyout
+-- isn't found on it.
+local RECOLLECT = 30
+local candidates, collectedAt
+
+local function isActionButton(f)
+    return buttonSlot(f) ~= nil
+end
+
+local function collectButtons()
+    candidates, collectedAt = {}, GetTime()
+    if not _G.EnumerateFrames then return end
+    local f = _G.EnumerateFrames()
+    while f do
+        if not (f.IsForbidden and f:IsForbidden()) then
+            local ok, yes = pcall(isActionButton, f)
+            if ok and yes then table.insert(candidates, f) end
+        end
+        f = _G.EnumerateFrames(f)
+    end
+end
+
+function F:ForgetButtons()
+    candidates = nil
+end
+
+-- Look through the visible action buttons for ones holding a flyout macro.
 -- Read-only: nothing on the action bars is changed.
 function F:ScanAnchors()
     if InCombatLockdown() then self.pending = true return end
     local byName, found = {}, {}
     for _, bar in ipairs(self.db.bars) do byName[bar.name] = bar end
-    if next(byName) and _G.EnumerateFrames then
+    if next(byName) then
         local function check(f)
             if not f:IsVisible() then return end
             local slot = buttonSlot(f)
@@ -353,10 +389,19 @@ function F:ScanAnchors()
                 if bar and not found[bar.id] then found[bar.id] = f end
             end
         end
-        local f = _G.EnumerateFrames()
-        while f do
-            if not (f.IsForbidden and f:IsForbidden()) then pcall(check, f) end
-            f = _G.EnumerateFrames(f)
+        local function scan()
+            for _, f in ipairs(candidates) do pcall(check, f) end
+        end
+        if not candidates then collectButtons() end
+        scan()
+        -- A bar addon may have made new buttons since the list was built.
+        local missing = false
+        for _, bar in ipairs(self.db.bars) do
+            if not found[bar.id] then missing = true end
+        end
+        if missing and GetTime() - collectedAt >= RECOLLECT then
+            collectButtons()
+            scan()
         end
     end
     for _, bar in ipairs(self.db.bars) do self:ApplyAnchor(bar, found[bar.id]) end

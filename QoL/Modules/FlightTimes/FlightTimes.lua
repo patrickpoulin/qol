@@ -4,10 +4,12 @@
 --
 -- Works like InFlight and FlightMap. QoL ships about 900 routes' times
 -- (Presets.lua, from InFlight's WoW Forever data, keyed by taxi node ID), and
--- also times every flight you take, from take-off to landing, saved per
--- faction, start and destination (routes can differ by faction even between
--- the same two towns). A time you've flown wins over the built-in one, and the
--- latest flight on a route replaces the old time. A route neither knows says
+-- also times every flight you take while it's on, from take-off to landing,
+-- saved per faction, start and destination (routes can differ by faction even
+-- between the same two towns). A time you've flown wins over the built-in one,
+-- and the latest flight on a route replaces the old time. Both are kept without
+-- the Frequent Flier perk and sped up by it when shown, so getting the perk
+-- doesn't leave your own times too long. A route neither knows says
 -- so. A /reload mid-flight keeps the timer going; a flight cut short by
 -- logging out isn't saved.
 local _, ns = ...
@@ -26,7 +28,9 @@ local M = QoL:RegisterModule("flighttimes", {
     description = "learn how long flights take, show it on the flight map, and count down while flying",
     defaults = {
         enabled = true,
-        times = {}, -- [faction][from][to] = seconds
+        -- [faction][from][to] = seconds without the Frequent Flier perk, or
+        -- (times saved before 0.35.0) plain seconds as flown
+        times = {},
     },
     charDefaults = {
         point = nil,  -- { left, top } of the countdown bar
@@ -37,6 +41,7 @@ local M = QoL:RegisterModule("flighttimes", {
         "/qol flighttimes list - print every flight time QoL knows",
         "/qol flighttimes test | reset - preview the countdown bar, or move it back",
         "/qol flighttimes clear - forget the flight times you timed (built-in times stay)",
+        "/qol flighttimes debug - print what QoL sees, to help fix a missing time",
     },
 })
 ns.FlightTimes = M
@@ -69,8 +74,8 @@ function M.FormatTime(seconds)
 end
 
 -- WoW Forever's Frequent Flier legacy perk (node 110300 of the Adventure
--- tree) makes flights 20% faster. Built-in times are without it; times you fly
--- yourself already include it.
+-- tree) makes flights 20% faster. Saved times are without it; this turns them
+-- into the time you'll actually fly.
 local function speedFactor()
     local legacy = _G.Constants and _G.Constants.LegacyConsts
     local traits = _G.C_Traits
@@ -92,21 +97,29 @@ function M:GetPresetTime(fromID, toID, fac)
     return t and t * speedFactor()
 end
 
+-- A saved time as you'll fly it now. Times saved before 0.35.0 are plain
+-- numbers, already as flown; newer ones are { base = seconds without the perk }.
+local function learnedSeconds(entry)
+    if type(entry) == "table" then return entry.base and entry.base * speedFactor() end
+    return entry
+end
+
 -- Seconds a flight takes: your own time on the route if you've flown it,
 -- otherwise the built-in one (from the node IDs), otherwise nil.
 function M:GetTime(fromName, toName, fac, fromID, toID)
     local byFaction = self.db.times[fac or faction()]
     local byFrom = byFaction and byFaction[fromName]
-    local learned = byFrom and byFrom[toName]
+    local learned = byFrom and learnedSeconds(byFrom[toName])
     if learned then return learned end
     return self:GetPresetTime(fromID, toID, fac)
 end
 
+-- `seconds` as flown; saved without the perk's speed-up.
 function M:SaveTime(fromName, toName, fac, seconds)
     local times = self.db.times
     times[fac] = times[fac] or {}
     times[fac][fromName] = times[fac][fromName] or {}
-    times[fac][fromName][toName] = math.floor(seconds + 0.5)
+    times[fac][fromName][toName] = { base = math.floor(seconds / speedFactor() + 0.5) }
 end
 
 -- Flight map ----------------------------------------------------------------
@@ -192,6 +205,7 @@ end
 
 -- Picked a destination: wait for the take-off.
 function M:OnTakeTaxiNode(index)
+    if not self.db.enabled then return end -- off: no timing, no bar
     local to = self.nodeNames[index] or (_G.TaxiNodeName and _G.TaxiNodeName(index))
     if not (self.currentNode and to) then return end
     self.pending = {
@@ -223,10 +237,10 @@ function M:EndFlight()
     self.charDB.flight = nil
     if f and not f.test then
         local took = GetTime() - f.clock
-        if took >= MIN_FLIGHT then
+        if took >= MIN_FLIGHT and self.db.enabled then -- turned off mid-flight: not saved
             local old = f.estimate
             self:SaveTime(f.from, f.to, f.faction, took)
-            if self.db.enabled and not old then
+            if not old then
                 QoL:Print(("flight from %s to %s took %s. Saved for next time."):format(
                     shortName(f.from), shortName(f.to), M.FormatTime(took)))
             end
@@ -457,10 +471,13 @@ function M:PrintList()
     local count = 0
     for fac, byFrom in pairs(self.db.times) do
         for from, byTo in pairs(byFrom) do
-            for to, t in pairs(byTo) do
-                if count == 0 then QoL:Print("known flight times:") end
-                count = count + 1
-                print(("  %s to %s: |cffffffff%s|r (%s)"):format(shortName(from), shortName(to), M.FormatTime(t), fac))
+            for to, entry in pairs(byTo) do
+                local t = learnedSeconds(entry)
+                if t then
+                    if count == 0 then QoL:Print("known flight times:") end
+                    count = count + 1
+                    print(("  %s to %s: |cffffffff%s|r (%s)"):format(shortName(from), shortName(to), M.FormatTime(t), fac))
+                end
             end
         end
     end

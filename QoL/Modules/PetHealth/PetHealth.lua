@@ -396,16 +396,15 @@ end
 
 local POLL_INTERVAL = 0.2 -- seconds; backup in case health events don't fire for the pet
 
--- Runs Update or Animate, and on an error says so once in chat and stops,
--- instead of repeating the error several times a second.
+-- Runs Update or Animate. On an error it says so once in chat, hides the
+-- alerts and stops, instead of repeating the error several times a second.
+local safeCall = QoL:Guard("Pet health warning", function(method) P[method](P) end, function()
+    P.broken = true
+    P:HideAll()
+end)
+
 function P:SafeCall(method)
-    if self.broken then return end
-    local ok, err = pcall(self[method], self)
-    if not ok then
-        self.broken = true
-        pcall(self.HideAll, self)
-        QoL:Print("|cffff5555pet health warning hit an error and turned itself off until /reload:|r " .. tostring(err))
-    end
+    safeCall(method)
 end
 
 function P:SafeUpdate()

@@ -101,11 +101,11 @@ A small window with your two trinket slots, off until you tick it in the **Trink
 Tells you how long a flight takes, like the InFlight and FlightMap addons.
 
 - Comes with about 900 routes' times already loaded, so most flights show a time before you've ever taken them. They're the WoW Forever times from the [InFlight](https://github.com/LudiusMaximus/InFlight) addon (MIT licence), and they account for the Frequent Flier perk.
-- QoL also times every flight you take and saves it for that route (start, destination and faction). A time you've flown always wins over the built-in one. Your times are shared by all your characters.
+- QoL also times every flight you take and saves it for that route (start, destination and faction). A time you've flown always wins over the built-in one, and it accounts for the Frequent Flier perk too, so getting the perk later doesn't leave it too long. Your times are shared by all your characters.
 - Open a flight master's map and hover a destination: the tooltip shows **Flight time: 1:31**, or **not timed yet** for a route QoL has no time for.
 - While you fly, a small bar counts down to landing. On a route QoL has no time for it counts up instead, and QoL prints the time when you land. Drag the bar to move it.
 - The latest flight on a route replaces its old time. A `/reload` in the air keeps the timer going; a flight cut short by logging out isn't saved.
-- On by default. Turn it off with the checkbox in the **Flights** section of the Misc tab, or with `/qol flighttimes`.
+- On by default. Turn it off with the checkbox in the **Flights** section of the Misc tab, or with `/qol flighttimes`. While it's off, flights aren't timed.
 
 | Command | What it does |
 | --- | --- |

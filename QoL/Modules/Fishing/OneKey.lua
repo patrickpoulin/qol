@@ -96,11 +96,26 @@ local function applyFishingCVars()
     end
 end
 
+local FISHING_VALUE = {}
+for _, cvar in ipairs(FISHING_CVARS) do FISHING_VALUE[cvar[1]] = cvar[2] end
+
+-- True if two CVar values are the same setting ("1" and "1.0" are).
+local function sameValue(a, b)
+    if a == b then return true end
+    local na, nb = tonumber(a), tonumber(b)
+    return na ~= nil and na == nb
+end
+
+-- Put your own settings back, except any you changed yourself while the pole
+-- was on: those stay as you set them.
 local function restoreCVars()
     local saved = F.charDB.savedCVars
     if not saved then return end
     for name, value in pairs(saved) do
-        SetCVar(name, value)
+        local current = GetCVar(name)
+        if current == nil or FISHING_VALUE[name] == nil or sameValue(current, FISHING_VALUE[name]) then
+            SetCVar(name, value)
+        end
     end
     F.charDB.savedCVars = nil
 end

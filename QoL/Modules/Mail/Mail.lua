@@ -103,6 +103,14 @@ function M.ClassColor(token)
     return 1, 1, 1
 end
 
+-- "Level 12 Mage", "Mage", "Level 12" or "" for a contact.
+function M.DetailLine(c)
+    local bits = {}
+    if c.level then table.insert(bits, ("Level %d"):format(c.level)) end
+    if c.class then table.insert(bits, M.ClassName(c.class)) end
+    return table.concat(bits, " ")
+end
+
 ----------------------------------------------------------------------
 -- Contacts
 ----------------------------------------------------------------------
@@ -195,11 +203,9 @@ end
 ----------------------------------------------------------------------
 
 local function describe(c)
-    local bits = {}
-    if c.level then table.insert(bits, ("level %d"):format(c.level)) end
-    if c.class then table.insert(bits, M.ClassName(c.class)) end
     local line = c.name
-    if #bits > 0 then line = line .. " (" .. table.concat(bits, " ") .. ")" end
+    local detail = M.DetailLine(c)
+    if detail ~= "" then line = line .. " (" .. detail:gsub("^Level", "level") .. ")" end
     if c.note then line = line .. " - " .. c.note end
     return line
 end
