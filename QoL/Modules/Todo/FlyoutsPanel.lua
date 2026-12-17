@@ -1,4 +1,4 @@
--- The built-in Flyouts tab: create flyouts, fill them with spells from the spellbook,
+-- The built-in Flyouts tab: create flyouts, fill them with spells and items from the spellbook and bags,
 -- and drag their macro onto an action bar. The flyouts themselves live in the
 -- Flyouts module (ns.Flyouts), which loads after this file, so it is only
 -- looked up when the tab is used.
@@ -205,7 +205,7 @@ local function createSlot(self, parent, i)
             GameTooltip:AddLine("Drag to move. Shift-click: make first. Right-click: remove.", 0.5, 0.5, 0.5, true)
         else
             GameTooltip:SetText("Empty", 1, 1, 1)
-            GameTooltip:AddLine("Drag a spell here from your spellbook.", nil, nil, nil, true)
+            GameTooltip:AddLine("Drag a spell from your spellbook or an item from your bags here.", nil, nil, nil, true)
         end
         GameTooltip:Show()
     end)
@@ -243,7 +243,7 @@ function T:CreateFlyoutsPanel(parent)
 
     p.empty = child:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     p.empty:SetJustifyH("LEFT")
-    p.empty:SetText("No flyouts yet. Name one above, then drag spells into it from your spellbook.")
+    p.empty:SetText("No flyouts yet. Name one above, then drag spells and items into it.")
     p.rows = {}
 
     -- Selected flyout
@@ -259,12 +259,15 @@ function T:CreateFlyoutsPanel(parent)
 
     p.hint = child:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     p.hint:SetJustifyH("LEFT")
-    p.hint:SetText("Open your spellbook and drag spells onto the grid below. "
+    p.hint:SetText("Open your spellbook or bags and drag spells or items (food, cooking gear, a sleeping bag) onto the grid below. "
         .. "Drag a button to move it, shift-click to make it first, right-click to remove it.")
 
     p.spellbook = createButton(child, "Open Spellbook", 120)
     p.spellbook:SetScript("OnClick", function() F():OpenSpellbook() end)
     setTooltip(p.spellbook, "Open Spellbook", "Opens your spellbook so you can drag spells into this flyout.")
+    p.bags = createButton(child, "Open Bags", 90)
+    p.bags:SetScript("OnClick", function() F():OpenBags() end)
+    setTooltip(p.bags, "Open Bags", "Opens your bags so you can drag items into this flyout.")
 
     p.grid = CreateFrame("Frame", nil, child)
     p.slots = {}
@@ -350,7 +353,7 @@ function T:RefreshFlyouts()
 
     local bar = selectedBar()
     local shown = bar ~= nil
-    for _, w in ipairs({ p.title, p.pickup, p.spellbook, p.grid, p.hint, p.dirLabel,
+    for _, w in ipairs({ p.title, p.pickup, p.spellbook, p.bags, p.grid, p.hint, p.dirLabel,
         p.linesLabel, p.minus, p.plusBtn, p.close }) do
         w:SetShown(shown)
     end
@@ -420,6 +423,8 @@ function T:LayoutFlyouts()
 
         p.spellbook:ClearAllPoints()
         p.spellbook:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -y)
+        p.bags:ClearAllPoints()
+        p.bags:SetPoint("LEFT", p.spellbook, "RIGHT", 4, 0)
         y = y + 22 + 6
 
         -- as many slots per row as fit, showing every button plus one empty slot
