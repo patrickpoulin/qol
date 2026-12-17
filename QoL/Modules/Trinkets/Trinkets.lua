@@ -1,9 +1,8 @@
 -- Trinkets ("/qol trinkets"): a small window with your two trinket slots.
 -- Click a slot to use that trinket. Hover a slot to see the trinkets in your
--- bags, and click one to put it in that slot. The menu of bag trinkets opens
--- up, down, left or right (a setting on the Misc tab). For up and down the
--- two slots sit side by side; for left and right they stack, so the menu
--- never has to cross the other slot.
+-- bags, and click one to put it in that slot. The menu of bag trinkets flies
+-- out up, down, left or right (a setting on the Misc tab), in a line that
+-- way: a column for up and down, a row for left and right.
 --
 -- The game doesn't let anyone change trinkets in combat, so a swap picked in
 -- combat is queued and done as soon as combat ends. The slot buttons are
@@ -18,19 +17,22 @@ local SLOTS = { 13, 14 } -- INVSLOT_TRINKET1, INVSLOT_TRINKET2
 local SIZE = 36
 local PAD, GAP = 5, 4
 local MENU_SIZE = 30
-local MENU_COLUMNS = 4
+local MENU_PER_LINE = 8 -- trinkets in the flyout's line before a second line starts beside it
 local MENU_LINGER = 0.25 -- seconds the menu stays after the mouse leaves
+local MENU_SWITCH = 0.3  -- seconds on the other slot before the menu moves to it (left/right only)
 
--- Which way the bag menu opens. The menu holds up to MENU_COLUMNS trinkets
--- per line across that direction and grows outward in more lines.
---   point/relPoint/x/y  where the menu sits against the slot: its first
+-- Which way the bag menu flies out. The trinkets sit in a line that way,
+-- nearest first, and a second line starts beside the first when it's full.
+--   point/relPoint/x/y  where the menu sits: up and down against the slot,
+--                       left and right against the window's edge (so it
+--                       never covers the other slot); either way its first
 --                       trinket lines up with the slot, just past the window
 --   tooltip             the slot tooltip goes on the other side, off the menu
 local DIRECTIONS = {
-    UP    = { point = "BOTTOMLEFT", relPoint = "TOPLEFT",    x = -PAD,     y = PAD + 2,    tooltip = "ANCHOR_BOTTOM" },
-    DOWN  = { point = "TOPLEFT",    relPoint = "BOTTOMLEFT", x = -PAD,     y = -PAD - 2,   tooltip = "ANCHOR_TOP" },
-    LEFT  = { point = "TOPRIGHT",   relPoint = "TOPLEFT",    x = -PAD - 2, y = PAD,        tooltip = "ANCHOR_RIGHT" },
-    RIGHT = { point = "TOPLEFT",    relPoint = "TOPRIGHT",   x = PAD + 2,  y = PAD,        tooltip = "ANCHOR_LEFT" },
+    UP    = { point = "BOTTOMLEFT", relPoint = "TOPLEFT",    x = -PAD, y = PAD + 2,  tooltip = "ANCHOR_BOTTOM" },
+    DOWN  = { point = "TOPLEFT",    relPoint = "BOTTOMLEFT", x = -PAD, y = -PAD - 2, tooltip = "ANCHOR_TOP" },
+    LEFT  = { point = "TOPRIGHT",   relPoint = "TOPLEFT",    x = -2,   y = 0,        tooltip = "ANCHOR_RIGHT", fromWindow = true },
+    RIGHT = { point = "TOPLEFT",    relPoint = "TOPRIGHT",   x = 2,    y = 0,        tooltip = "ANCHOR_LEFT",  fromWindow = true },
 }
 
 local BACKDROP = {
@@ -55,7 +57,7 @@ local M = QoL:RegisterModule("trinkets", {
     slashHelp = {
         "/qol trinkets - show or hide the window (or /qol trinkets on / off)",
         "/qol trinkets lock | unlock | reset",
-        "/qol trinkets up | down | left | right - which way the bag menu opens",
+        "/qol trinkets up | down | left | right - which way the bag menu flies out",
     },
 })
 ns.Trinkets = M
@@ -64,11 +66,6 @@ function M:Direction()
     local d = self.charDB and self.charDB.direction
     if DIRECTIONS[d] then return d end
     return "UP"
-end
-
-local function stacked()
-    local d = M:Direction()
-    return d == "LEFT" or d == "RIGHT"
 end
 
 M.pending = {} -- [invSlot] = { link = ..., icon = ... } swaps waiting for combat to end
@@ -243,6 +240,7 @@ function M:CreateSlotButton(index, invSlot)
     local f = self.frame
     local b = CreateFrame("Button", "QoLTrinketSlot" .. index, f, "SecureActionButtonTemplate,BackdropTemplate")
     b:SetSize(SIZE, SIZE)
+    b:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + (index - 1) * (SIZE + GAP), -PAD)
     b:RegisterForClicks("AnyUp")
     b:SetAttribute("useOnKeyDown", false)
     -- Left-click uses the trinket. Other buttons do nothing.
@@ -278,7 +276,12 @@ function M:CreateSlotButton(index, invSlot)
         end
         GameTooltip:AddLine("Click to use. Hover to pick another trinket from your bags.", 0.5, 0.5, 0.5, true)
         GameTooltip:Show()
-        M:OpenMenu(btn)
+        local menu = M.menu
+        if menu:IsShown() and menu.owner and menu.owner ~= btn and DIRECTIONS[M:Direction()].fromWindow then
+            menu.nextOwner, menu.nextFor = btn, 0
+        else
+            M:OpenMenu(btn)
+        end
     end)
     b:SetScript("OnLeave", GameTooltip_Hide)
     return b
@@ -287,6 +290,7 @@ end
 function M:CreateWindow()
     local f = CreateFrame("Frame", "QoLTrinketsFrame", UIParent, "BackdropTemplate")
     self.frame = f
+    f:SetSize(PAD * 2 + SIZE * 2 + GAP, PAD * 2 + SIZE)
     f:SetFrameStrata("MEDIUM")
     f:SetClampedToScreen(true)
     f:SetMovable(true)
@@ -302,29 +306,9 @@ function M:CreateWindow()
     for i, invSlot in ipairs(SLOTS) do
         f.slots[i] = self:CreateSlotButton(i, invSlot)
     end
-    self:LayoutSlots()
     self:CreateMenu()
     self:RestorePosition()
     f:Hide()
-end
-
--- Side by side when the menu opens up or down, stacked when it opens left or
--- right. The slots are secure, so this only runs out of combat (from Apply).
-function M:LayoutSlots()
-    local f = self.frame
-    local vertical = stacked()
-    for i, b in ipairs(f.slots) do
-        local step = (i - 1) * (SIZE + GAP)
-        b:ClearAllPoints()
-        if vertical then
-            b:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -PAD - step)
-        else
-            b:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + step, -PAD)
-        end
-    end
-    local long, short = PAD * 2 + SIZE * #SLOTS + GAP * (#SLOTS - 1), PAD * 2 + SIZE
-    -- The window is anchored by its top-left corner, so that stays put.
-    if vertical then f:SetSize(short, long) else f:SetSize(long, short) end
 end
 
 -- Bag menu -----------------------------------------------------------------
@@ -345,6 +329,17 @@ function M:CreateMenu()
     menu:Hide()
     menu.away = 0
     menu:SetScript("OnUpdate", QoL:Guard("Trinkets", function(m, elapsed)
+        -- Left and right, the way out from one slot crosses the other. Moving
+        -- over it doesn't switch the menu; resting on it does.
+        local waiting = m.nextOwner
+        if waiting then
+            if waiting:IsMouseOver() then
+                m.nextFor = m.nextFor + elapsed
+                if m.nextFor >= MENU_SWITCH then M:OpenMenu(waiting) end
+                return
+            end
+            m.nextOwner = nil
+        end
         if m:IsMouseOver() or (m.owner and m.owner:IsMouseOver()) then
             m.away = 0
             return
@@ -388,10 +383,10 @@ function M:FillMenu()
     local items = bagTrinkets()
     local count = #items
     local dir = self:Direction()
-    local across = math.max(1, math.min(MENU_COLUMNS, count))  -- buttons per line
-    local lines = math.max(1, math.ceil(count / MENU_COLUMNS)) -- lines outward
-    local cols, rows = across, lines
-    if dir == "LEFT" or dir == "RIGHT" then cols, rows = lines, across end
+    local along = math.max(1, math.min(MENU_PER_LINE, count))  -- trinkets in a line
+    local lines = math.max(1, math.ceil(count / MENU_PER_LINE)) -- lines side by side
+    local cols, rows = lines, along -- up and down: columns
+    if dir == "LEFT" or dir == "RIGHT" then cols, rows = along, lines end -- rows
     local step = MENU_SIZE + GAP
     for i, item in ipairs(items) do
         local b = menuButton(menu, i)
@@ -401,17 +396,18 @@ function M:FillMenu()
         local queued = menu.owner and self.pending[menu.owner.invSlot]
         b:SetBackdropBorderColor(queued and queued.link == item.link and 1 or 0,
             queued and queued.link == item.link and 0.82 or 0, 0, 1)
-        -- Fill outward from the slot, so the first trinkets sit next to it.
-        local pos, line = (i - 1) % MENU_COLUMNS, math.floor((i - 1) / MENU_COLUMNS)
+        -- Out from the slot in the flyout's direction, so the first trinkets
+        -- sit next to it.
+        local pos, line = (i - 1) % MENU_PER_LINE, math.floor((i - 1) / MENU_PER_LINE)
         b:ClearAllPoints()
         if dir == "UP" then
-            b:SetPoint("BOTTOMLEFT", menu, "BOTTOMLEFT", PAD + pos * step, PAD + line * step)
+            b:SetPoint("BOTTOMLEFT", menu, "BOTTOMLEFT", PAD + line * step, PAD + pos * step)
         elseif dir == "DOWN" then
-            b:SetPoint("TOPLEFT", menu, "TOPLEFT", PAD + pos * step, -PAD - line * step)
-        elseif dir == "RIGHT" then
             b:SetPoint("TOPLEFT", menu, "TOPLEFT", PAD + line * step, -PAD - pos * step)
+        elseif dir == "RIGHT" then
+            b:SetPoint("TOPLEFT", menu, "TOPLEFT", PAD + pos * step, -PAD - line * step)
         else
-            b:SetPoint("TOPRIGHT", menu, "TOPRIGHT", -PAD - line * step, -PAD - pos * step)
+            b:SetPoint("TOPRIGHT", menu, "TOPRIGHT", -PAD - pos * step, -PAD - line * step)
         end
         b:Show()
     end
@@ -431,9 +427,15 @@ function M:OpenMenu(owner)
     local menu = self.menu
     menu.owner = owner
     menu.away = 0
+    menu.nextOwner = nil
     menu:ClearAllPoints()
     local a = DIRECTIONS[self:Direction()]
-    menu:SetPoint(a.point, owner, a.relPoint, a.x, a.y)
+    if a.fromWindow then
+        -- Level with the slot: the window's top is PAD above the slot's.
+        menu:SetPoint(a.point, self.frame, a.relPoint, a.x, a.y)
+    else
+        menu:SetPoint(a.point, owner, a.relPoint, a.x, a.y)
+    end
     self:FillMenu()
     menu:Show()
 end
@@ -477,7 +479,6 @@ function M:Apply()
     f:EnableMouse(not self.charDB.locked)
     f:SetBackdropColor(0.05, 0.05, 0.08, self.charDB.locked and 0 or 0.7)
     f:SetBackdropBorderColor(0.5, 0.5, 0.55, self.charDB.locked and 0 or 1)
-    self:LayoutSlots()
     if not self.db.enabled and self.menu then self.menu:Hide() end
     if self.db.enabled then self:Refresh() end
 end
@@ -502,16 +503,12 @@ function M:SetLocked(on)
     refreshMisc()
 end
 
--- The menu itself can turn at once; the slots re-stack when out of combat.
+-- The menu isn't secure, so this works in combat too.
 function M:SetDirection(dir)
     dir = type(dir) == "string" and dir:upper() or ""
     if not DIRECTIONS[dir] then return false end
     self.charDB.direction = dir
     if self.menu then self.menu:Hide() end
-    self:Apply()
-    if InCombatLockdown() and self.frame then
-        QoL:Print("the trinket window will re-arrange its slots when combat ends.")
-    end
     refreshMisc()
     return true
 end
@@ -561,7 +558,7 @@ function M:OnSlash(args)
         return
     elseif DIRECTIONS[cmd:upper()] then
         self:SetDirection(cmd)
-        QoL:Print("the trinket menu now opens " .. cmd .. ".")
+        QoL:Print("the trinket menu now flies out " .. cmd .. ".")
         return
     elseif cmd == "reset" then
         self:ResetPosition()

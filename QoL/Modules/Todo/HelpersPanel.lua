@@ -155,9 +155,9 @@ local HELPERS = {
     },
     {
         kind = "choice", indent = true, enabledIf = function() return ns.Trinkets.db.enabled end,
-        label = "Trinket menu opens",
-        tooltip = "Which way the menu of trinkets in your bags opens from a slot. "
-            .. "For left and right the two slots stack on top of each other. "
+        label = "Trinket menu flies out",
+        tooltip = "Which way the trinkets in your bags fly out from a slot: "
+            .. "a column for up and down, a row for left and right. "
             .. "Also /qol trinkets up, down, left or right.",
         options = { { "UP", "Up" }, { "DOWN", "Down" }, { "LEFT", "Left" }, { "RIGHT", "Right" } },
         get = function() return ns.Trinkets:Direction() end,
