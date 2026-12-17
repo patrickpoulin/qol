@@ -22,13 +22,17 @@ local LABEL_TOP = 7        -- puts one line of small text level with the checkbo
 local ROW_GAP = 2
 local SLIDER_HEIGHT = 34
 local SLIDER_MAX_WIDTH = 300
+local CHOICE_HEIGHT = 24
+local CHOICE_BUTTON_WIDTH = 52
 
 table.insert(T.referenceTabs, {
     id = "ref:helpers", name = "Misc", reference = true, panel = "helpers", tasks = {},
 })
 
 -- Each helper: label, tooltip, and get/set for its value. A helper with
--- kind = "slider" holds a number from min to max; the rest are checkboxes.
+-- kind = "slider" holds a number from min to max; kind = "choice" picks one
+-- of its options ({ value, label } pairs) with a row of buttons; the rest
+-- are checkboxes.
 local function petOn() return ns.PetHealth.db.enabled end
 
 local HELPERS = {
@@ -149,6 +153,16 @@ local HELPERS = {
         get = function() return ns.Trinkets.charDB.locked end,
         set = function(on) ns.Trinkets:SetLocked(on) end,
     },
+    {
+        kind = "choice", indent = true, enabledIf = function() return ns.Trinkets.db.enabled end,
+        label = "Trinket menu opens",
+        tooltip = "Which way the menu of trinkets in your bags opens from a slot. "
+            .. "For left and right the two slots stack on top of each other. "
+            .. "Also /qol trinkets up, down, left or right.",
+        options = { { "UP", "Up" }, { "DOWN", "Down" }, { "LEFT", "Left" }, { "RIGHT", "Right" } },
+        get = function() return ns.Trinkets:Direction() end,
+        set = function(dir) ns.Trinkets:SetDirection(dir) end,
+    },
 }
 
 local function setTooltip(frame, helper)
@@ -240,6 +254,43 @@ local function createSlider(parent, helper)
     return row
 end
 
+-- A label and a row of buttons, one per option; the chosen one stays lit.
+local function createChoice(parent, helper)
+    local row = CreateFrame("Frame", nil, parent)
+    row:SetHeight(CHOICE_HEIGHT)
+    local label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    label:SetPoint("LEFT", row, "LEFT", 0, 0)
+    label:SetJustifyH("LEFT")
+    label:SetText(helper.label)
+    row.buttons = {}
+    local prev
+    for i, opt in ipairs(helper.options) do
+        local b = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+        b:SetSize(CHOICE_BUTTON_WIDTH, 20)
+        b:SetText(opt[2])
+        if prev then
+            b:SetPoint("LEFT", prev, "RIGHT", 2, 0)
+        else
+            b:SetPoint("LEFT", label, "RIGHT", 8, 0)
+        end
+        b.value = opt[1]
+        b:SetScript("OnClick", function() helper.set(opt[1]) end)
+        setTooltip(b, helper)
+        row.buttons[i], prev = b, b
+    end
+    row.helper, row.label = helper, label
+    row.Refresh = function()
+        local current = helper.get()
+        local on = not helper.enabledIf or helper.enabledIf()
+        for _, b in ipairs(row.buttons) do
+            if b.value == current then b:LockHighlight() else b:UnlockHighlight() end
+            b:SetEnabled(on and true or false)
+        end
+        refreshEnabled(row)
+    end
+    return row
+end
+
 local function createCheck(parent, helper)
     local check = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
     check:SetSize(CHECK_SIZE, CHECK_SIZE)
@@ -277,6 +328,8 @@ function T:CreateHelpersPanel(parent)
             item = createHeader(child, helper)
         elseif helper.kind == "slider" then
             item = createSlider(child, helper)
+        elseif helper.kind == "choice" then
+            item = createChoice(child, helper)
         else
             item = createCheck(child, helper)
         end
@@ -324,6 +377,11 @@ function T:LayoutHelpers()
             item:SetPoint("TOPLEFT", child, "TOPLEFT", x + TEXT_X, -y)
             item:SetWidth(math.max(1, math.min(SLIDER_MAX_WIDTH, width - x - TEXT_X - 8)))
             y = y + SLIDER_HEIGHT + ROW_GAP
+        elseif helper.kind == "choice" then
+            -- In the text column, like sliders.
+            item:SetPoint("TOPLEFT", child, "TOPLEFT", x + TEXT_X, -y)
+            item:SetPoint("RIGHT", child, "RIGHT", 0, 0)
+            y = y + CHOICE_HEIGHT + ROW_GAP
         else
             item:SetPoint("TOPLEFT", child, "TOPLEFT", x, -y)
             item.label:SetWidth(math.max(1, width - x - TEXT_X - 4))

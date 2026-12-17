@@ -53,7 +53,7 @@ A built-in **Fishing** tab in the QoL window, next to Campfires.
 
 ### Misc tab
 
-A built-in tab in the QoL window with on/off switches and settings, in sections: **Pet health** (the warning, its parts and both levels; the parts dim when the warning is off), **Flights** (flight times and the countdown bar), **Window** (how see-through the background is; the text and border stay solid), **Action bar** (hide the gryphons on either end of the main action bar), **Cooking** (the some-materials helper) and **Trinkets** (the trinket window and its lock).
+A built-in tab in the QoL window with on/off switches and settings, in sections: **Pet health** (the warning, its parts and both levels; the parts dim when the warning is off), **Flights** (flight times and the countdown bar), **Window** (how see-through the background is; the text and border stay solid), **Action bar** (hide the gryphons on either end of the main action bar), **Cooking** (the some-materials helper) and **Trinkets** (the trinket window, its lock, and which way its menu opens).
 
 ### Pet Health (`/qol pet`)
 
@@ -85,6 +85,7 @@ A small window with your two trinket slots, off until you tick it in the **Trink
 
 - Click a slot to use that trinket. Its cooldown shows as a sweep on the icon.
 - Hover a slot to open a menu of the trinkets in your bags, then click one to put it in that slot. Hover one in the menu to see its tooltip.
+- Pick which way the menu opens (**Up**, **Down**, **Left** or **Right**) next to **Trinket menu opens** in the Trinkets section, or with `/qol trinkets up` and so on. For up and down the two slots sit side by side; for left and right they stack, so the menu never covers the other slot. Each character remembers its own choice.
 - The game doesn't allow changing trinkets in combat. A trinket you pick in combat is queued: it shows in the corner of the slot with a gold border, and goes in as soon as combat ends. Pick it again to cancel.
 - Drag the window to move it. Tick **Lock the trinket window in place** to stop that and hide its background; the buttons still work. Showing, hiding or moving the window waits until combat ends.
 
@@ -92,6 +93,7 @@ A small window with your two trinket slots, off until you tick it in the **Trink
 | --- | --- |
 | `/qol trinkets` / `on` / `off` | Show or hide the window |
 | `/qol trinkets lock` / `unlock` | Lock or unlock the window |
+| `/qol trinkets up` / `down` / `left` / `right` | Choose which way the bag menu opens |
 | `/qol trinkets reset` | Move the window back below the centre of the screen |
 
 ### Flight times (`/qol flighttimes`)
