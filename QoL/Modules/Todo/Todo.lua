@@ -49,7 +49,6 @@ end
 -- Redraw everything from saved data.
 function T:Refresh()
     if not self.frame then return end
-    self:UpdateTitle()
     self:RefreshTabs()
     self:RefreshTasks()
 end

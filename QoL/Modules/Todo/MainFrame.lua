@@ -93,7 +93,6 @@ function T:SetCollapsed(collapsed)
         if self.LayoutTasks then self:LayoutTasks() end
         setArrow(f.collapseButton, false)
     end
-    self:UpdateTitle()
 end
 
 function T:SetLocked(locked)
@@ -105,10 +104,6 @@ function T:SetBackgroundAlpha(alpha)
     alpha = math.max(0, math.min(1, alpha))
     self.db.bgAlpha = alpha
     if self.frame then self.frame:SetBackdropColor(0.05, 0.05, 0.08, alpha) end
-end
-
-function T:UpdateTitle()
-    self.frame.title:SetText("QoL")
 end
 
 function T:CreateMainFrame()
@@ -180,6 +175,7 @@ function T:CreateMainFrame()
     title:SetPoint("RIGHT", bar, "RIGHT", -24, 0)
     title:SetJustifyH("LEFT")
     title:SetWordWrap(false)
+    title:SetText("QoL")
     f.title = title
 
     -- Everything below the title bar; hidden when collapsed.

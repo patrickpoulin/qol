@@ -27,10 +27,8 @@ local function rowOnEnter(row)
     if not c then return end
     GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
     GameTooltip:AddLine(c.name, M.ClassColor(c.class))
-    local bits = {}
-    if c.level then table.insert(bits, ("Level %d"):format(c.level)) end
-    if c.class then table.insert(bits, M.ClassName(c.class)) end
-    if #bits > 0 then GameTooltip:AddLine(table.concat(bits, " "), 1, 1, 1) end
+    local detail = M.DetailLine(c)
+    if detail ~= "" then GameTooltip:AddLine(detail, 1, 1, 1) end
     if c.note then GameTooltip:AddLine(c.note, 1, 0.82, 0, true) end
     GameTooltip:AddLine(atSendMail() and "Click to send to. Right-click to edit or remove."
         or "Click to edit. Right-click to edit or remove.", 0.5, 0.5, 0.5, true)

@@ -55,10 +55,6 @@ local function refreshHelpers()
     if ns.Todo and ns.Todo.RefreshHelpers then ns.Todo:RefreshHelpers() end
 end
 
-local function isSecret(v)
-    return _G.issecretvalue ~= nil and _G.issecretvalue(v) == true
-end
-
 -- Runs fn and returns its result, or nil if it errors (e.g. on a secret value).
 local function try(fn, ...)
     local ok, v = pcall(fn, ...)
@@ -73,7 +69,7 @@ function P:GetPetPct()
     if try(function() return _G.UnitIsDead("pet") and true or false end) then return end
     if try(function() return _G.UnitOnTaxi and _G.UnitOnTaxi("player") and true or false end) then return end
     local hp, max = _G.UnitHealth("pet"), _G.UnitHealthMax("pet")
-    if not isSecret(hp) and not isSecret(max) then
+    if not QoL.IsSecret(hp) and not QoL.IsSecret(max) then
         local pct = try(function()
             if max and max > 0 then return math.floor(hp / max * 100 + 0.5) end
         end)
@@ -81,7 +77,7 @@ function P:GetPetPct()
     end
     if _G.UnitHealthPercent then
         local v = try(_G.UnitHealthPercent, "pet")
-        if type(v) == "number" and not isSecret(v) then
+        if type(v) == "number" and not QoL.IsSecret(v) then
             -- 0 to 1 on most clients; allow for 0 to 100 too.
             return math.floor((v > 1 and v or v * 100) + 0.5)
         end
@@ -351,7 +347,6 @@ end
 function P:Update()
     if not self.glow then return end
     local pct = self:GetPetPct()
-    self.pct = pct
     if pct == "secret" then
         if self.db.enabled then self:UpdateSecret() else self.level = NONE; self:HideAll() end
         return
@@ -401,16 +396,15 @@ end
 
 local POLL_INTERVAL = 0.2 -- seconds; backup in case health events don't fire for the pet
 
--- Runs Update or Animate, and on an error says so once in chat and stops,
--- instead of repeating the error several times a second.
+-- Runs Update or Animate. On an error it says so once in chat, hides the
+-- alerts and stops, instead of repeating the error several times a second.
+local safeCall = QoL:Guard("Pet health warning", function(method) P[method](P) end, function()
+    P.broken = true
+    P:HideAll()
+end)
+
 function P:SafeCall(method)
-    if self.broken then return end
-    local ok, err = pcall(self[method], self)
-    if not ok then
-        self.broken = true
-            pcall(self.HideAll, self)
-        QoL:Print("|cffff5555pet health warning hit an error and turned itself off until /reload:|r " .. tostring(err))
-    end
+    safeCall(method)
 end
 
 function P:SafeUpdate()
@@ -518,7 +512,7 @@ function P:PrintDebug()
     p("warning at %s%%, danger at %s%%", db.warn, db.danger)
     p("pet: %s (%s), health: %s / %s", UnitExists("pet"), UnitName("pet"), _G.UnitHealth("pet"), _G.UnitHealthMax("pet"))
     p("health is secret: %s, UnitHealthPercent: %s, C_CurveUtil: %s",
-        isSecret(_G.UnitHealth("pet")), _G.UnitHealthPercent ~= nil, _G.C_CurveUtil ~= nil)
+        QoL.IsSecret(_G.UnitHealth("pet")), _G.UnitHealthPercent ~= nil, _G.C_CurveUtil ~= nil)
     p("pet %%: %s, alert level: %s (0 none, 1 warning, 2 danger, 3 secret mode)", (self:GetPetPct()), self.level)
     p("curves: %s, curve problem: %s", self.curves ~= nil, self.curveError)
     p("PetFrame shown: %s, glow placed: %s, bar placed: %s, in combat: %s",

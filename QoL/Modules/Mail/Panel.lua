@@ -24,13 +24,6 @@ local function ago(seconds)
     return ("%d day%s ago"):format(d, d == 1 and "" or "s")
 end
 
-local function detailLine(c)
-    local bits = {}
-    if c.level then table.insert(bits, ("Level %d"):format(c.level)) end
-    if c.class then table.insert(bits, M.ClassName(c.class)) end
-    return table.concat(bits, " ")
-end
-
 -- Put a name in the Send Mail "To" box and move on to the subject.
 function M:FillRecipient(name)
     local box = SendMailNameEditBox
@@ -53,7 +46,7 @@ function M:GuessNewName()
             return GetUnitName and GetUnitName("target", true) or UnitName("target")
         end
     end)
-    if ok and type(name) == "string" and not (issecretvalue and issecretvalue(name)) then
+    if ok and type(name) == "string" and not QoL.IsSecret(name) then
         return name
     end
     return ""
@@ -64,7 +57,7 @@ local function rowOnEnter(row)
     if not c then return end
     GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
     GameTooltip:AddLine(c.name, M.ClassColor(c.class))
-    local detail = detailLine(c)
+    local detail = M.DetailLine(c)
     if detail ~= "" then GameTooltip:AddLine(detail, 1, 1, 1) end
     if c.note then GameTooltip:AddLine(c.note, 1, 0.82, 0, true) end
     if c.level and c.seen then

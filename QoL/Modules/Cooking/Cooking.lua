@@ -13,9 +13,12 @@
 -- The tags go at the right end of the recipe's row in the Cooking window's own
 -- list. Hover a tagged recipe to see each material with how many you have.
 --
--- Which items count as vendor goods: a built-in list, plus everything sold by
--- any vendor you open (limited-stock items excluded). "/qol cooking vendor
--- <item>" flips one item either way when the guess is wrong.
+-- Which items count as vendor goods: a built-in list, plus everything sold
+-- without a stock limit by a cooking supplier you open (a vendor that sells at
+-- least one item on the built-in list), so a meat or egg some other vendor
+-- happens to sell isn't counted. "/qol cooking vendor <item>" flips one item
+-- either way when the guess is wrong; "/qol cooking vendors reset" forgets
+-- what was learned.
 --
 -- Two client APIs are supported, picked when the window opens:
 --   classic: TradeSkillFrame with GetTradeSkillInfo / GetTradeSkillReagentInfo
@@ -47,13 +50,15 @@ local C = QoL:RegisterModule("cooking", {
     description = "show Cooking recipes you have some of the materials for",
     defaults = {
         enabled = true,
-        vendorItems = {}, -- [itemID] = true, learned from vendors you open
+        vendorItems = {}, -- [itemID] = true, learned from cooking suppliers you open
+        learnVersion = nil, -- 2 once the list learned from every vendor (before 0.35.0) was cleared
         overrides = {},   -- [itemID] = true (always vendor goods) or false (never)
     },
     slashHelp = {
         "/qol cooking - turn the Cooking materials helper on or off",
         "/qol cooking vendor <item link or id> - count an item as vendor goods, or stop counting it",
         "/qol cooking vendors - list the items you've marked by hand",
+        "/qol cooking vendors reset - forget the items learned from vendors",
         "/qol cooking debug - print what QoL sees in the open Cooking window",
     },
 })
@@ -91,9 +96,11 @@ function C:IsVendorItem(itemID)
     return VENDOR_GOODS[itemID] or self.db.vendorItems[itemID] or false
 end
 
--- Remember everything the open vendor sells without a stock limit.
+-- If the open vendor is a cooking supplier (sells something on the built-in
+-- list), remember everything it sells without a stock limit.
 function C:LearnMerchant()
     local count = _G.GetMerchantNumItems and _G.GetMerchantNumItems() or 0
+    local unlimited, supplier = {}, false
     for i = 1, count do
         local id = _G.GetMerchantItemID and _G.GetMerchantItemID(i)
             or idFromLink(_G.GetMerchantItemLink and _G.GetMerchantItemLink(i))
@@ -106,9 +113,12 @@ function C:LearnMerchant()
             stock = select(5, _G.GetMerchantItemInfo(i))
         end
         if id and (stock == nil or stock < 0) then
-            self.db.vendorItems[id] = true
+            table.insert(unlimited, id)
+            if VENDOR_GOODS[id] then supplier = true end
         end
     end
+    if not supplier then return end
+    for _, id in ipairs(unlimited) do self.db.vendorItems[id] = true end
 end
 
 ----------------------------------------------------------------------
@@ -414,6 +424,12 @@ end
 
 function C:OnLoad()
     self.charDB.panel = nil -- the side panel was removed in 0.28.1
+    -- Before 0.35.0 every vendor's goods were learned, which could count real
+    -- ingredients as vendor goods. Start that list over.
+    if self.db.learnVersion ~= 2 then
+        wipe(self.db.vendorItems)
+        self.db.learnVersion = 2
+    end
 end
 
 function C:OnEnable()
@@ -465,6 +481,10 @@ function C:OnSlash(args)
         if now == default then self.db.overrides[itemID] = nil else self.db.overrides[itemID] = now end
         QoL:Print(("%s %s."):format(itemLabel(itemID),
             now and "now counts as vendor goods" or "no longer counts as vendor goods"))
+        self:Refresh()
+    elseif cmd == "vendors" and rest:lower() == "reset" then
+        wipe(self.db.vendorItems)
+        QoL:Print("forgot the items learned from vendors. Open a cooking supplier to learn them again.")
         self:Refresh()
     elseif cmd == "vendors" then
         local any = false

@@ -37,11 +37,6 @@ local function applyDefaults(target, defaults)
     return target
 end
 
--- A module is a table with optional fields:
---   name, description, defaults, charDefaults, slashHelp (list of lines)
---   OnLoad(self)          saved data is ready (self.db, self.charDB)
---   OnEnable(self)        player is in the world; build UI here
---   OnSlash(self, args)   handles "/qol <key> <args>"
 -- True for the "secret" values newer clients hand out in restricted
 -- situations (raids, combat). Comparing or doing maths on one is an error.
 function QoL.IsSecret(v)
@@ -52,8 +47,9 @@ end
 -- Wraps a handler that runs often (events, OnUpdate, hooks). The first error
 -- is printed once and switches the handler off until /reload, so one bad
 -- value can't flood the game with errors (which makes it offer to turn
--- addons off).
-function QoL:Guard(label, fn)
+-- addons off). onError, if given, runs once after that, e.g. to hide
+-- anything the handler had on screen.
+function QoL:Guard(label, fn, onError)
     local broken = false
     return function(...)
         if broken then return end
@@ -61,6 +57,7 @@ function QoL:Guard(label, fn)
         if not ok then
             broken = true
             QoL:Print(("|cffff5555%s hit an error and is paused until /reload:|r %s"):format(label, tostring(err)))
+            if onError then pcall(onError, err) end
         end
     end
 end
@@ -74,6 +71,11 @@ function QoL:GuardScripts(label, frame, ...)
     end
 end
 
+-- A module is a table with optional fields:
+--   name, description, defaults, charDefaults, slashHelp (list of lines)
+--   OnLoad(self)          saved data is ready (self.db, self.charDB)
+--   OnEnable(self)        player is in the world; build UI here
+--   OnSlash(self, args)   handles "/qol <key> <args>"
 function QoL:RegisterModule(key, module)
     assert(not self.modules[key], "QoL module already registered: " .. key)
     module.key = key
@@ -123,6 +125,10 @@ events:SetScript("OnEvent", function(_, event, arg1)
                 end
             end
         end
-        QoL:Print("loaded. Type /qol to show the window or list commands.")
+        -- Say hello once per account, not on every login.
+        if not QoLDB.welcomed then
+            QoLDB.welcomed = true
+            QoL:Print("loaded. Type /qol to show the window or list commands.")
+        end
     end
 end)

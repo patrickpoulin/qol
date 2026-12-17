@@ -112,13 +112,6 @@ function F:GetBar(id)
     end
 end
 
-function F:GetBarByName(name)
-    if not name then return end
-    for _, bar in ipairs(self.db.bars) do
-        if bar.name == name then return bar end
-    end
-end
-
 function F.ToggleName(bar)
     return F.TOGGLE_PREFIX .. bar.id
 end
@@ -158,8 +151,6 @@ function F:EntryFromCursor()
     if kind then return nil, "Flyouts hold spells and items. Drag them from your spellbook or bags." end
 end
 
--- Open the spellbook, out of combat (opening it from addon code in combat can
--- be blocked). Tries each way the different clients offer.
 -- Open all your bags, so items can be dragged in.
 function F:OpenBags()
     if _G.OpenAllBags then
@@ -173,6 +164,8 @@ function F:OpenBags()
     end
 end
 
+-- Open the spellbook, out of combat (opening it from addon code in combat can
+-- be blocked). Tries each way the different clients offer.
 function F:OpenSpellbook()
     if not self:CheckCombat() then return end
     local util = _G.PlayerSpellsUtil
@@ -371,10 +364,13 @@ function F:OnEnable()
     self:BuildAll()
     local events = CreateFrame("Frame")
     for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "ACTIONBAR_SLOT_CHANGED",
-        "ACTIONBAR_PAGE_CHANGED", "UPDATE_BONUS_ACTIONBAR", "EDIT_MODE_LAYOUTS_UPDATED" }) do
+        "ACTIONBAR_PAGE_CHANGED", "UPDATE_BONUS_ACTIONBAR", "EDIT_MODE_LAYOUTS_UPDATED", "ADDON_LOADED" }) do
         pcall(events.RegisterEvent, events, e) -- not every client has every event
     end
     events:SetScript("OnEvent", QoL:Guard("Flyouts", function(_, event)
+        if event == "PLAYER_ENTERING_WORLD" or event == "ADDON_LOADED" then
+            self:ForgetButtons() -- bar addons may have made new buttons
+        end
         if event == "PLAYER_ENTERING_WORLD" then
             self:SyncAllMacros()
         elseif event == "PLAYER_REGEN_ENABLED" and self.pending then
@@ -407,6 +403,7 @@ function F:OnSlash(args)
                 self:IsPlaced(bar) and "" or ", not on an action bar"))
         end
     elseif cmd == "scan" then
+        self:ForgetButtons()
         self:ScanAnchors()
         QoL:Print("looked for your flyouts on the action bars again.")
     else

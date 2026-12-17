@@ -101,11 +101,11 @@ A small window with your two trinket slots, off until you tick it in the **Trink
 Tells you how long a flight takes, like the InFlight and FlightMap addons.
 
 - Comes with about 900 routes' times already loaded, so most flights show a time before you've ever taken them. They're the WoW Forever times from the [InFlight](https://github.com/LudiusMaximus/InFlight) addon (MIT licence), and they account for the Frequent Flier perk.
-- QoL also times every flight you take and saves it for that route (start, destination and faction). A time you've flown always wins over the built-in one. Your times are shared by all your characters.
+- QoL also times every flight you take and saves it for that route (start, destination and faction). A time you've flown always wins over the built-in one, and it accounts for the Frequent Flier perk too, so getting the perk later doesn't leave it too long. Your times are shared by all your characters.
 - Open a flight master's map and hover a destination: the tooltip shows **Flight time: 1:31**, or **not timed yet** for a route QoL has no time for.
 - While you fly, a small bar counts down to landing. On a route QoL has no time for it counts up instead, and QoL prints the time when you land. Drag the bar to move it.
 - The latest flight on a route replaces its old time. A `/reload` in the air keeps the timer going; a flight cut short by logging out isn't saved.
-- On by default. Turn it off with the checkbox in the **Flights** section of the Misc tab, or with `/qol flighttimes`.
+- On by default. Turn it off with the checkbox in the **Flights** section of the Misc tab, or with `/qol flighttimes`. While it's off, flights aren't timed.
 
 | Command | What it does |
 | --- | --- |
@@ -134,7 +134,7 @@ Shows which Cooking recipes you have some of the materials for, beyond the ones 
 - In the Cooking window's recipe list, at the right end of its row, a recipe you can't make yet gets an amber tag like `2/3` when you have some of 2 of its 3 materials. Vendor goods (spices, water, milk, flour and the like) aren't counted, since you can always buy them.
 - A blue `buy` tag means you have every other material and only need vendor goods.
 - Hover a tagged recipe to see each material with how many you have and need. Vendor goods are marked `(vendor)`.
-- Which items are vendor goods: a built-in list of the usual cooking ones, plus anything sold without a stock limit by any vendor you open. If it guesses wrong, `/qol cooking vendor` flips an item.
+- Which items are vendor goods: a built-in list of the usual cooking ones, plus anything sold without a stock limit by a cooking supplier you open (a vendor that also sells something on that list, like spices). If it guesses wrong, `/qol cooking vendor` flips an item.
 - Only your bags are counted, the same as the game's own count.
 
 | Command | What it does |
@@ -142,6 +142,7 @@ Shows which Cooking recipes you have some of the materials for, beyond the ones 
 | `/qol cooking` / `on` / `off` | Turn the helper on or off |
 | `/qol cooking vendor <item>` | Count an item as vendor goods, or stop counting it. Shift-click the item to link it, or give its item ID |
 | `/qol cooking vendors` | List the items you marked by hand, and how many were learned from vendors |
+| `/qol cooking vendors reset` | Forget the items learned from vendors |
 | `/qol cooking debug` | Print which trade skill API the client has and what QoL sees in the open window |
 
 ### Mail address book (`/qol mail`)
