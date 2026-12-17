@@ -97,9 +97,9 @@ local HELPERS = {
     { kind = "header", label = "Flights" },
     {
         label = "Show flight times and a countdown while flying",
-        tooltip = "Times each flight you take and saves it per route. Hover a destination on the "
-            .. "flight master's map to see how long it takes, and a small bar counts down to landing "
-            .. "while you fly. Routes you haven't flown yet say \"not timed yet\". "
+        tooltip = "Hover a destination on the flight master's map to see how long it takes, and a "
+            .. "small bar counts down to landing while you fly. About 900 routes' times come built in; "
+            .. "QoL also times each flight you take, and your own time wins. "
             .. "Type /qol flighttimes list to print the times QoL knows.",
         get = function() return ns.FlightTimes.db.enabled end,
         set = function(on) ns.FlightTimes:SetEnabled(on) end,
