@@ -163,13 +163,13 @@ A **Contacts** panel beside the mail window, shown on the Send Mail tab.
 
 ### Flyouts (`/qol flyouts`)
 
-One action bar button opens a small popup bar of spells, like the mage portal flyout. Built on the ideas and code of [Flyout Bars](https://github.com/saestad/Forever-Flyout-Bars) by saestad (MIT License, see `QoL/Modules/Flyouts/LICENSE-FlyoutBars.txt`), cut down to the basics.
+One action bar button opens a small popup bar of spells and items (food, cooking gear, a sleeping bag), like the mage portal flyout. Built on the ideas and code of [Flyout Bars](https://github.com/saestad/Forever-Flyout-Bars) by saestad (MIT License, see `QoL/Modules/Flyouts/LICENSE-FlyoutBars.txt`), cut down to the basics.
 
 - Open the **Flyouts** tab in the QoL window, type a name and click **Create**. Each flyout uses one account-wide macro with that name.
-- Click **Open Spellbook** and drag spells from your spellbook onto the flyout's grid. Drag a button to move it, shift-click to make it first, right-click to remove it. Up to 24 buttons. Only spells can be added.
-- Drag **Drag From Here** (or the flyout's icon in the list) onto an action bar. Clicking that action button opens the flyout next to it, and the first spell's icon and cooldown show on it.
+- Click **Open Spellbook** or **Open Bags** and drag spells or items onto the flyout's grid. Drag a button to move it, shift-click to make it first, right-click to remove it. Up to 24 buttons.
+- Drag **Drag From Here** (or the flyout's icon in the list) onto an action bar. Clicking that action button opens the flyout next to it, and the first button's icon and cooldown show on it.
 - Choose whether it opens up, down, left or right, how many columns or rows it uses, and whether it closes after you use a button.
-- Buttons show cooldowns, and dim when you're out of mana or can't cast them.
+- Buttons show cooldowns and item counts, and dim when you're out of mana, out of an item, or can't use them.
 - Opening it and using it works in combat. Click the action button again, press Escape or click elsewhere to close it. Flyouts can only be changed out of combat. QoL never changes Blizzard's action bars; it only looks for the button holding the macro.
 - If you also run the Flyout Bars addon, the two don't share anything: QoL's flyouts are separate, and a name already used by one of its macros can't be reused.
 

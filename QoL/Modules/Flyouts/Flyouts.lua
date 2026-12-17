@@ -1,9 +1,9 @@
--- Flyouts: one action bar button opens a small popup bar of spells,
+-- Flyouts: one action bar button opens a small popup bar of spells and items,
 -- like the mage portal flyout.
 --
 -- Based on Flyout Bars by saestad (https://github.com/saestad/Forever-Flyout-Bars),
 -- MIT License, Copyright (c) 2026 saestad. See LICENSE-FlyoutBars.txt in this folder.
--- This is a cut-down rewrite: spells only (dragged from the spellbook), no bars inside bars, no
+-- This is a cut-down rewrite: spells and items dragged in from the spellbook and bags, no bars inside bars, no
 -- popup keys and no import.
 --
 -- How it works: each flyout has an account-wide macro "/click QoLFlyoutToggle<id>".
@@ -17,7 +17,7 @@ local QoL = ns.QoL
 
 local F = QoL:RegisterModule("flyouts", {
     name = "Flyouts",
-    description = "one action button opens a popup bar of spells",
+    description = "one action button opens a popup bar of spells and items",
     defaults = {
         bars = {},
         nextId = 1,
@@ -142,8 +142,8 @@ function F:SetEntryTooltip(tt, e)
     end
 end
 
--- The spell on the cursor, dragged from the spellbook, or nil and why not.
--- (Flyouts saved by 0.30.0 may still hold items; those keep working.)
+-- The spell (from the spellbook) or item (from your bags) on the cursor, or
+-- nil and why not.
 function F:EntryFromCursor()
     local kind, a, b, c, d = GetCursorInfo()
     if kind == "spell" then
@@ -152,12 +152,27 @@ function F:EntryFromCursor()
             id = select(2, _G.GetSpellBookItemInfo(a, b)) -- older clients: slot and book only
         end
         if type(id) == "number" then return { type = "spell", id = id } end
+    elseif kind == "item" then
+        if type(a) == "number" then return { type = "item", id = a } end
     end
-    if kind then return nil, "Flyouts only hold spells. Drag them from your spellbook." end
+    if kind then return nil, "Flyouts hold spells and items. Drag them from your spellbook or bags." end
 end
 
 -- Open the spellbook, out of combat (opening it from addon code in combat can
 -- be blocked). Tries each way the different clients offer.
+-- Open all your bags, so items can be dragged in.
+function F:OpenBags()
+    if _G.OpenAllBags then
+        _G.OpenAllBags()
+    elseif _G.ToggleAllBags then
+        _G.ToggleAllBags()
+    elseif _G.ToggleBackpack then
+        _G.ToggleBackpack()
+    else
+        self:Notify("Couldn't open your bags. Press B.")
+    end
+end
+
 function F:OpenSpellbook()
     if not self:CheckCombat() then return end
     local util = _G.PlayerSpellsUtil
@@ -384,7 +399,7 @@ function F:OnSlash(args)
         end
     elseif cmd == "new" then
         local bar = self:CreateBar(rest)
-        if bar then QoL:Print(("created flyout \"%s\". Drag spells into it on the Flyouts tab."):format(bar.name)) end
+        if bar then QoL:Print(("created flyout \"%s\". Drag spells and items into it on the Flyouts tab."):format(bar.name)) end
     elseif cmd == "list" then
         if #self.db.bars == 0 then return QoL:Print("no flyouts yet.") end
         for _, bar in ipairs(self.db.bars) do
