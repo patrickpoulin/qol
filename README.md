@@ -134,7 +134,7 @@ Shows which Cooking recipes you have some of the materials for, beyond the ones 
 - In the Cooking window's recipe list, at the right end of its row, a recipe you can't make yet gets an amber tag like `2/3` when you have some of 2 of its 3 materials. Vendor goods (spices, water, milk, flour and the like) aren't counted, since you can always buy them.
 - A blue `buy` tag means you have every other material and only need vendor goods.
 - Hover a tagged recipe to see each material with how many you have and need. Vendor goods are marked `(vendor)`.
-- Which items are vendor goods: a built-in list of the usual cooking ones, plus anything sold without a stock limit by any vendor you open. If it guesses wrong, `/qol cooking vendor` flips an item.
+- Which items are vendor goods: a built-in list of the usual cooking ones, plus anything sold without a stock limit by a cooking supplier you open (a vendor that also sells something on that list, like spices). If it guesses wrong, `/qol cooking vendor` flips an item.
 - Only your bags are counted, the same as the game's own count.
 
 | Command | What it does |
@@ -142,6 +142,7 @@ Shows which Cooking recipes you have some of the materials for, beyond the ones 
 | `/qol cooking` / `on` / `off` | Turn the helper on or off |
 | `/qol cooking vendor <item>` | Count an item as vendor goods, or stop counting it. Shift-click the item to link it, or give its item ID |
 | `/qol cooking vendors` | List the items you marked by hand, and how many were learned from vendors |
+| `/qol cooking vendors reset` | Forget the items learned from vendors |
 | `/qol cooking debug` | Print which trade skill API the client has and what QoL sees in the open window |
 
 ### Mail address book (`/qol mail`)
