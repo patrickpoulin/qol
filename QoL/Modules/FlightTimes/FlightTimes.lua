@@ -2,16 +2,17 @@
 -- flight master's map when you hover a destination, and a small countdown bar
 -- while you fly.
 --
--- Works like InFlight and FlightMap. QoL ships about 900 routes' times
+-- Works like InFlight and FlightMap. QoL ships about 970 routes' times
 -- (Presets.lua, from InFlight's WoW Forever data, keyed by taxi node ID), and
 -- also times every flight you take while it's on, from take-off to landing,
 -- saved per faction, start and destination (routes can differ by faction even
 -- between the same two towns). A time you've flown wins over the built-in one,
--- and the latest flight on a route replaces the old time. Both are kept without
--- the Frequent Flier perk and sped up by it when shown, so getting the perk
--- doesn't leave your own times too long. A route neither knows says
--- so. A /reload mid-flight keeps the timer going; a flight cut short by
--- logging out isn't saved.
+-- and the latest flight on a route replaces the old time. Both kinds are kept
+-- without the Frequent Flier perk and sped up by it when shown, so getting the
+-- perk doesn't leave your own times too long. A route with neither is added up
+-- from the stretches between its stops (EstimateTime); if some stretch isn't
+-- known either, it says so. A /reload mid-flight keeps the timer going; a
+-- flight cut short by logging out isn't saved.
 local _, ns = ...
 local QoL = ns.QoL
 
@@ -156,6 +157,39 @@ function M:ReadTaxiNodes()
     end
 end
 
+-- A route with no time of its own, worked out from the legs it flies. The
+-- flight map knows which flight points a route stops at (GetNumRoutes and
+-- TaxiGetNodeSlot); this finds the quickest way to add up known times from the
+-- start to the destination through those stops, so a leg can also be a known
+-- stretch over several stops. Only while the flight map is open. Returns nil
+-- if some stretch has no time.
+function M:EstimateTime(index)
+    local numHops = _G.GetNumRoutes and _G.GetNumRoutes(index)
+    if not (numHops and numHops >= 2 and _G.TaxiGetNodeSlot) then return end
+    local slots = { index } -- slots[1] is a stand-in for the start
+    for hop = 2, numHops do
+        slots[hop] = _G.TaxiGetNodeSlot(index, hop, true)
+        if not slots[hop] then return end
+    end
+    slots[numHops + 1] = index
+    local names, ids = { self.currentNode }, { self.currentNodeID }
+    for i = 2, numHops + 1 do
+        names[i] = self.nodeNames[slots[i]] or (_G.TaxiNodeName and _G.TaxiNodeName(slots[i]))
+        ids[i] = self.nodeIDs[slots[i]]
+    end
+    local best = { [1] = 0 }
+    for j = 2, numHops + 1 do
+        for i = 1, j - 1 do
+            -- the whole route isn't known (that's why we're here), so skip it
+            if best[i] and not (i == 1 and j == numHops + 1) then
+                local t = self:GetTime(names[i], names[j], nil, ids[i], ids[j])
+                if t and (not best[j] or best[i] + t < best[j]) then best[j] = best[i] + t end
+            end
+        end
+    end
+    return best[numHops + 1]
+end
+
 -- Adds the flight time to the tooltip of taxi node `index`, once per tooltip.
 function M:AddTooltipLine(index)
     if not (self.db.enabled and index) then return end
@@ -166,8 +200,11 @@ function M:AddTooltipLine(index)
     if not (from and to) then return end
     tooltipHasLine = true
     local t = self:GetTime(from, to, nil, self.currentNodeID, self.nodeIDs[index])
+    local estimate = not t and self:EstimateTime(index)
     if t then
         GameTooltip:AddLine("Flight time: " .. M.FormatTime(t), 0.6, 0.9, 1)
+    elseif estimate then
+        GameTooltip:AddLine("Flight time: about " .. M.FormatTime(estimate), 0.6, 0.9, 1)
     else
         GameTooltip:AddLine("Flight time: not timed yet", 0.6, 0.6, 0.6)
     end
@@ -212,6 +249,9 @@ function M:OnTakeTaxiNode(index)
         from = self.currentNode, to = to, faction = faction(), at = GetTime(),
         fromID = self.currentNodeID, toID = self.nodeIDs[index],
     }
+    if not self:GetTime(self.currentNode, to, nil, self.currentNodeID, self.nodeIDs[index]) then
+        self.pending.guess = self:EstimateTime(index) -- the map closes on take-off
+    end
     self.driver:Show()
 end
 
@@ -225,9 +265,12 @@ function M:StartFlight(info, startedAt)
     }
     self.charDB.flight = {
         from = info.from, to = info.to, faction = info.faction, startedAt = startedAt,
-        fromID = info.fromID, toID = info.toID,
+        fromID = info.fromID, toID = info.toID, guess = info.guess,
     }
     self.flight.estimate = self:GetTime(info.from, info.to, info.faction, info.fromID, info.toID)
+    if not self.flight.estimate and info.guess then
+        self.flight.estimate, self.flight.guessed = info.guess, true
+    end
     self:UpdateBar()
 end
 
@@ -240,7 +283,7 @@ function M:EndFlight()
         if took >= MIN_FLIGHT and self.db.enabled then -- turned off mid-flight: not saved
             local old = f.estimate
             self:SaveTime(f.from, f.to, f.faction, took)
-            if not old then
+            if not old or f.guessed then
                 QoL:Print(("flight from %s to %s took %s. Saved for next time."):format(
                     shortName(f.from), shortName(f.to), M.FormatTime(took)))
             end
@@ -333,7 +376,10 @@ function M:CreateBar()
         GameTooltip:SetOwner(frame, "ANCHOR_BOTTOM")
         GameTooltip:SetText("Flight", 1, 1, 1)
         GameTooltip:AddLine(fl.from .. " to " .. fl.to, 1, 0.82, 0, true)
-        if fl.estimate then
+        if fl.guessed then
+            GameTooltip:AddLine("About " .. M.FormatTime(fl.estimate) .. ", added up from the legs QoL knows. "
+                .. "QoL is timing it for next time.", 0.8, 0.8, 0.8, true)
+        elseif fl.estimate then
             GameTooltip:AddLine("Usually takes " .. M.FormatTime(fl.estimate) .. ".", 0.8, 0.8, 0.8, true)
         else
             GameTooltip:AddLine("First time on this route: QoL is timing it for next time.", 0.8, 0.8, 0.8, true)
@@ -522,6 +568,13 @@ function M:OnSlash(args)
             tostring(_G.TaxiButton1 ~= nil), tostring(self.pinsHooked == true))
         p("current node: %s (ID %s), speed factor: %.2f", tostring(self.currentNode),
             tostring(self.currentNodeID), speedFactor())
+        local ids, known = 0, 0
+        for _ in pairs(self.nodeIDs) do ids = ids + 1 end
+        local presets = ns.FlightTimePresets and ns.FlightTimePresets[faction()]
+        local fromHere = presets and self.currentNodeID and presets[self.currentNodeID]
+        for _ in pairs(fromHere or {}) do known = known + 1 end
+        p("flight points read: %d names, %d IDs; built-in routes from here: %d",
+            #self.nodeNames, ids, known)
         if self.flight then
             p("flying %s to %s, %.0fs in, estimate %s", self.flight.from, self.flight.to,
                 GetTime() - self.flight.clock, tostring(self.flight.estimate))
