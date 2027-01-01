@@ -98,7 +98,7 @@ local HELPERS = {
     {
         label = "Show flight times and a countdown while flying",
         tooltip = "Hover a destination on the flight master's map to see how long it takes, and a "
-            .. "small bar counts down to landing while you fly. About 900 routes' times come built in; "
+            .. "small bar counts down to landing while you fly. About 970 routes' times come built in, others are added up from their stops; "
             .. "QoL also times each flight you take, and your own time wins. "
             .. "Type /qol flighttimes list to print the times QoL knows.",
         get = function() return ns.FlightTimes.db.enabled end,
